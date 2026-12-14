@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { AreaChart, Area, PieChart, Pie, Cell, Tooltip, ResponsiveContainer, XAxis, YAxis, CartesianGrid } from 'recharts';
-import { Wallet, ArrowDownCircle, ArrowUpCircle, Plus, Download, LogOut, LayoutDashboard, ReceiptText, Tags, Settings, Search, CalendarDays, Building2, Menu, X, Pencil, Trash2, LockKeyhole, Image as ImageIcon, RefreshCw } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowUpCircle, Plus, Download, LogOut, LayoutDashboard, ReceiptText, Tags, Settings, Search, CalendarDays, Building2, Menu, X, Pencil, Trash2, RefreshCw, ChartNoAxesColumn } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -155,7 +155,7 @@ export default function App() {
   return <div className="app-shell">
     <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}><div className="brand"><div className="brand-mark small"><Wallet /></div><div><b>Petty Cash</b><small>Management System</small></div><button className="icon-btn mobile-close" onClick={() => setMobileMenu(false)}><X /></button></div>
       <div className="company-mini">{company.logo_url ? <img src={company.logo_url} /> : <Building2 />}<span>{company.company_name}</span></div>
-      <nav>{[['dashboard','Dashboard',LayoutDashboard],['transactions','Transaksi',ReceiptText],['accounts','Daftar Kas',Wallet],['categories','Kategori',Tags],['reports','Laporan',AreaChart],['settings','Pengaturan',Settings]].map(([id,label,Icon]) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(id); setMobileMenu(false); }}><Icon size={18}/>{label}</button>)}</nav>
+      <nav>{[['dashboard','Dashboard',LayoutDashboard],['transactions','Transaksi',ReceiptText],['accounts','Daftar Kas',Wallet],['categories','Kategori',Tags],['reports','Laporan',ChartNoAxesColumn],['settings','Pengaturan',Settings]].map(([id,label,Icon]) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(id); setMobileMenu(false); }}><Icon size={18}/>{label}</button>)}</nav>
       <div className="sidebar-bottom"><div className="user-info"><div className="avatar">{(profile?.full_name || session.user.email).slice(0,1).toUpperCase()}</div><div><b>{profile?.full_name || session.user.email}</b><small>{profile?.role || 'user'}</small></div></div><button className="nav-item" onClick={() => supabase.auth.signOut()}><LogOut size={18}/>Keluar</button></div>
     </aside>
     {mobileMenu && <div className="scrim" onClick={() => setMobileMenu(false)} />}
