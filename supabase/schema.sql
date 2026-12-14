@@ -1,0 +1,129 @@
+-- PETTY CASH MANAGEMENT | Supabase PostgreSQL schema
+-- Run this entire file in Supabase Dashboard > SQL Editor.
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  role text not null default 'viewer' check (role in ('admin','finance','viewer')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.cash_accounts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  opening_balance numeric(16,2) not null default 0 check (opening_balance >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references public.cash_accounts(id) on delete restrict,
+  transaction_date date not null default current_date,
+  type text not null check (type in ('income','expense')),
+  category text not null,
+  description text not null,
+  amount numeric(16,2) not null check (amount > 0),
+  reference_no text,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists transactions_date_idx on public.transactions(transaction_date desc);
+create index if not exists transactions_account_idx on public.transactions(account_id);
+
+create table if not exists public.company_settings (
+  id integer primary key default 1 check (id = 1),
+  company_name text not null default 'Nama Perusahaan',
+  logo_url text,
+  updated_at timestamptz not null default now()
+);
+insert into public.company_settings(id, company_name) values (1, 'Nama Perusahaan') on conflict (id) do nothing;
+
+insert into public.categories(name) values
+ ('ATK'), ('P3K'), ('Cleaning & Pantry'), ('Makan'), ('Operasional'), ('Lainnya')
+on conflict (name) do nothing;
+
+insert into public.cash_accounts(name, opening_balance) values
+ ('Petty Cash Kantor', 0), ('Petty Cash FM', 0)
+on conflict (name) do nothing;
+
+-- Profile is created automatically after a user signs up.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.profiles(id, full_name, role)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)), 'viewer')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+-- Security-definer helpers avoid recursive profile RLS policies.
+create or replace function public.current_user_role()
+returns text language sql stable security definer set search_path = public
+as $$ select role from public.profiles where id = auth.uid() $$;
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$ select coalesce(public.current_user_role() = 'admin', false) $$;
+create or replace function public.can_write_cash()
+returns boolean language sql stable security definer set search_path = public
+as $$ select coalesce(public.current_user_role() in ('admin','finance'), false) $$;
+
+alter table public.profiles enable row level security;
+alter table public.cash_accounts enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+alter table public.company_settings enable row level security;
+
+drop policy if exists "profiles read self or admin" on public.profiles;
+create policy "profiles read self or admin" on public.profiles for select to authenticated
+using (id = auth.uid() or public.is_admin());
+drop policy if exists "admins update profiles" on public.profiles;
+create policy "admins update profiles" on public.profiles for update to authenticated
+using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "authenticated read accounts" on public.cash_accounts;
+create policy "authenticated read accounts" on public.cash_accounts for select to authenticated using (true);
+drop policy if exists "admins manage accounts" on public.cash_accounts;
+create policy "admins manage accounts" on public.cash_accounts for all to authenticated
+using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "authenticated read categories" on public.categories;
+create policy "authenticated read categories" on public.categories for select to authenticated using (true);
+drop policy if exists "admins manage categories" on public.categories;
+create policy "admins manage categories" on public.categories for all to authenticated
+using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "authenticated read transactions" on public.transactions;
+create policy "authenticated read transactions" on public.transactions for select to authenticated using (true);
+drop policy if exists "finance insert transactions" on public.transactions;
+create policy "finance insert transactions" on public.transactions for insert to authenticated
+with check (public.can_write_cash() and (created_by is null or created_by = auth.uid()));
+drop policy if exists "finance update transactions" on public.transactions;
+create policy "finance update transactions" on public.transactions for update to authenticated
+using (public.can_write_cash()) with check (public.can_write_cash());
+drop policy if exists "finance delete transactions" on public.transactions;
+create policy "finance delete transactions" on public.transactions for delete to authenticated
+using (public.can_write_cash());
+
+drop policy if exists "authenticated read company settings" on public.company_settings;
+create policy "authenticated read company settings" on public.company_settings for select to authenticated using (true);
+drop policy if exists "admins update company settings" on public.company_settings;
+create policy "admins update company settings" on public.company_settings for all to authenticated
+using (public.is_admin()) with check (public.is_admin());
+
+-- IMPORTANT: After creating your first account, promote it to admin:
+-- update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'YOUR_EMAIL');
+-- Add finance/viewer users by signing them up, then update their role from this SQL editor.
