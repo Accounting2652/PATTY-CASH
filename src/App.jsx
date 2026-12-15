@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { AreaChart, Area, PieChart, Pie, Cell, Tooltip, ResponsiveContainer, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Wallet, ArrowDownCircle, ArrowUpCircle, Plus, Download, LogOut, LayoutDashboard, ReceiptText, Tags, Settings, Search, CalendarDays, Building2, Menu, X, Pencil, Trash2, RefreshCw, ChartNoAxesColumn } from 'lucide-react';
@@ -34,6 +34,7 @@ export default function App() {
   const [authName, setAuthName] = useState('');
   const [form, setForm] = useState({ account_id: '', transaction_date: today(), type: 'expense', category: 'ATK', custom_category: '', description: '', amount: '', reference_no: '' });
   const [accountForm, setAccountForm] = useState({ name: '', opening_balance: '0' });
+  const logoInputRef = useRef(null);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -106,10 +107,26 @@ export default function App() {
     const { error } = await supabase.from('categories').insert({ name });
     setNotice(error ? error.message : 'Kategori ditambahkan.'); if (!error) { setModal(''); loadData(); }
   }
+  async function uploadCompanyLogo(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!isAdmin) return setNotice('Hanya admin yang dapat mengganti logo.');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setNotice('Pilih gambar PNG, JPG, atau WEBP.');
+    if (file.size > 2 * 1024 * 1024) return setNotice('Ukuran logo maksimal 2 MB.');
+    setNotice('Mengunggah logo...');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `company-logo/logo-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from('company-assets').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
+    if (error) return setNotice(`Gagal upload logo: ${error.message}. Jalankan SQL pengaturan penyimpanan logo di Supabase.`);
+    const { data } = supabase.storage.from('company-assets').getPublicUrl(path);
+    setCompany(current => ({ ...current, logo_url: data.publicUrl }));
+    setNotice('Logo berhasil diunggah. Klik Simpan pengaturan untuk menerapkan logo.');
+  }
   async function saveCompany(e) {
     e.preventDefault();
     const payload = { company_name: company.company_name, logo_url: company.logo_url };
-    const { error } = await supabase.from('company_settings').upsert({ ...payload, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    const { error } = await supabase.from('company_settings').upsert({ id: 1, ...payload, updated_at: new Date().toISOString() }, { onConflict: 'id' });
     setNotice(error ? error.message : 'Pengaturan perusahaan disimpan.'); if (!error) loadData();
   }
 
@@ -171,7 +188,7 @@ export default function App() {
       {page === 'accounts' && <><section className="page-toolbar"><div><h1>Daftar Kas</h1><p>Kelola saldo awal Petty Cash Kantor dan FM.</p></div><button className="primary" onClick={() => openAccount()} disabled={!isAdmin}><Plus size={17}/>Tambah Kas</button></section><div className="account-grid">{balances.map(a => <div className="account-card" key={a.id}><div className="account-head"><span className="account-icon"><Wallet/></span>{isAdmin && <button className="icon-btn" onClick={() => openAccount(a)}><Pencil size={16}/></button>}</div><p>{a.name}</p><h2>{money(a.balance)}</h2><small>Saldo awal {money(a.opening_balance)}</small></div>)}</div></>}
       {page === 'categories' && <><section className="page-toolbar"><div><h1>Kategori Transaksi</h1><p>Kategori standar dan kategori tambahan.</p></div><button className="primary" onClick={() => setModal('category')} disabled={!isAdmin}><Plus size={17}/>Tambah Kategori</button></section><div className="category-grid">{[...new Set([...DEFAULT_CATEGORIES, ...categories.map(c => c.name)])].map((c,i) => <div className="category-card" key={c}><span style={{background:COLORS[i%COLORS.length]}}/><b>{c}</b><small>{DEFAULT_CATEGORIES.includes(c) ? 'Kategori standar' : 'Kategori tambahan'}</small></div>)}</div></>}
       {page === 'reports' && <><section className="page-toolbar"><div><h1>Laporan Bulanan</h1><p>Rekap transaksi dan pengeluaran berdasarkan kategori.</p></div><div className="toolbar-actions"><input type="month" value={month} onChange={e => setMonth(e.target.value)}/><button className="primary" onClick={exportExcel}><Download size={17}/>Export Excel</button></div></section><section className="stats-grid"><div className="stat-card"><div className="stat-icon income"><ArrowDownCircle/></div><div><small>Total pemasukan</small><h3>{money(monthlyIncome)}</h3></div></div><div className="stat-card"><div className="stat-icon expense"><ArrowUpCircle/></div><div><small>Total pengeluaran</small><h3>{money(monthlyExpense)}</h3></div></div><div className="stat-card"><div className="stat-icon balance"><Wallet/></div><div><small>Selisih</small><h3>{money(monthlyIncome-monthlyExpense)}</h3></div></div></section><div className="panel"><h3>Pengeluaran berdasarkan kategori — {month}</h3>{pieData.length ? <div className="report-chart"><ResponsiveContainer width="100%" height={330}><PieChart><Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={125} label={({name,percent}) => `${name} ${(percent*100).toFixed(0)}%`}>{pieData.map((d,i)=><Cell key={d.name} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip formatter={v=>money(v)}/></PieChart></ResponsiveContainer></div> : <div className="empty-chart">Belum ada data untuk periode ini.</div>}</div><div className="panel"><h3>Rincian transaksi bulan {month}</h3><TransactionTable rows={monthRows} canWrite={canWrite} onEdit={openTransaction} onDelete={deleteTransaction}/></div></>}
-      {page === 'settings' && <><section className="page-toolbar"><div><h1>Pengaturan Perusahaan</h1><p>Ubah nama dan logo yang tampil pada aplikasi.</p></div></section><form className="panel settings-form" onSubmit={saveCompany}><label>Nama perusahaan<input value={company.company_name || ''} onChange={e => setCompany({...company,company_name:e.target.value})}/></label><label>URL logo perusahaan<input value={company.logo_url || ''} onChange={e => setCompany({...company,logo_url:e.target.value})} placeholder="https://..."/></label>{company.logo_url && <img className="logo-preview" src={company.logo_url} alt="Logo perusahaan"/>}<button className="primary" disabled={!isAdmin}>Simpan pengaturan</button>{!isAdmin && <small>Hanya admin yang dapat mengubah pengaturan.</small>}</form></>}
+      {page === 'settings' && <><section className="page-toolbar"><div><h1>Pengaturan Perusahaan</h1><p>Ubah nama dan logo yang tampil pada aplikasi.</p></div></section><form className="panel settings-form" onSubmit={saveCompany}><label>Nama perusahaan<input value={company.company_name || ''} onChange={e => setCompany({...company,company_name:e.target.value})} disabled={!isAdmin}/></label><div className="logo-upload-section"><span className="field-label">Logo perusahaan</span><div className="logo-upload-row">{company.logo_url ? <img className="logo-preview" src={company.logo_url} alt="Preview logo perusahaan"/> : <div className="logo-placeholder"><Building2 size={25}/><span>Belum ada logo</span></div>}<div className="logo-upload-actions"><input ref={logoInputRef} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadCompanyLogo} disabled={!isAdmin}/><button type="button" className="secondary" onClick={() => logoInputRef.current?.click()} disabled={!isAdmin}>Upload Foto</button><small>PNG, JPG, WEBP · Maksimal 2 MB</small></div></div></div><button className="primary" disabled={!isAdmin}>Simpan pengaturan</button>{!isAdmin && <small>Hanya admin yang dapat mengubah pengaturan.</small>}</form></>}
       </>}
     </main>
     {modal && <div className="modal-backdrop" onClick={() => setModal('')}><div className="modal" onClick={e => e.stopPropagation()}><div className="modal-head"><h3>{modal === 'transaction' ? editing ? 'Edit Transaksi' : 'Tambah Transaksi' : modal === 'account' ? editing ? 'Edit Kas' : 'Tambah Kas' : 'Tambah Kategori'}</h3><button className="icon-btn" onClick={() => setModal('')}><X/></button></div>
