@@ -97,10 +97,10 @@ export default function App() {
       category,
       description,
       amount,
-      reference_no: form.reference_no.trim() || null,
-      created_by: session.user.id
+      reference_no: form.reference_no.trim() || null
     };
     const wasEditing = Boolean(editing);
+    if (!wasEditing) payload.created_by = session.user.id;
     setNotice('Menyimpan transaksi...');
     try {
       const result = wasEditing
@@ -119,9 +119,22 @@ export default function App() {
     }
   }
   async function deleteTransaction(row) {
-    if (!confirm('Hapus transaksi ini?')) return;
-    const { error } = await supabase.from('transactions').delete().eq('id', row.id);
-    setNotice(error ? error.message : 'Transaksi dihapus.'); if (!error) loadData();
+    if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
+    if (!canWrite) return setNotice('Akun ini tidak memiliki izin untuk menghapus transaksi.');
+    if (!row?.id) return setNotice('Transaksi tidak valid atau tidak ditemukan.');
+    if (!confirm('Yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan.')) return;
+    setNotice('Menghapus transaksi...');
+    try {
+      const { error } = await supabase.from('transactions').delete().eq('id', row.id);
+      if (error) {
+        setNotice(`Transaksi gagal dihapus: ${error.message}`);
+        return;
+      }
+      setNotice('Transaksi berhasil dihapus. Saldo kas dan laporan akan diperbarui.');
+      await loadData();
+    } catch (error) {
+      setNotice(`Terjadi kesalahan saat menghapus transaksi: ${error.message || 'Silakan coba lagi.'}`);
+    }
   }
   async function saveAccount(e) {
     e.preventDefault();
