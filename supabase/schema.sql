@@ -77,13 +77,13 @@ as $$ select role from public.profiles where id = auth.uid() $$;
 -- The configured owner email is an admin even if an older profile row still says viewer.
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public
-as $
+as $$
   select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
       or coalesce(public.current_user_role() = 'admin', false)
 $;
 create or replace function public.can_write_cash()
 returns boolean language sql stable security definer set search_path = public
-as $
+as $$
   select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
       or coalesce(public.current_user_role() in ('admin','finance'), false)
 $;
