@@ -104,8 +104,8 @@ export default function App() {
     setNotice('Menyimpan transaksi...');
     try {
       const result = wasEditing
-        ? await supabase.from('transactions').update(payload).eq('id', editing.id).select('id').single()
-        : await supabase.from('transactions').insert(payload).select('id').single();
+        ? await supabase.from('transactions').update(payload).eq('id', editing.id)
+        : await supabase.from('transactions').insert(payload);
       if (result.error) {
         setNotice(`Transaksi gagal disimpan: ${result.error.message}`);
         return;
