@@ -80,13 +80,13 @@ returns boolean language sql stable security definer set search_path = public
 as $$
   select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
       or coalesce(public.current_user_role() = 'admin', false)
-$;
+$$;
 create or replace function public.can_write_cash()
 returns boolean language sql stable security definer set search_path = public
 as $$
   select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
       or coalesce(public.current_user_role() in ('admin','finance'), false)
-$;
+$$;
 
 alter table public.profiles enable row level security;
 alter table public.cash_accounts enable row level security;
