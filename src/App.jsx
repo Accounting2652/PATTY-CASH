@@ -74,9 +74,8 @@ export default function App() {
     setNotice(error ? error.message : authMode === 'signup' ? 'Pendaftaran berhasil. Periksa email untuk verifikasi jika diminta.' : 'Login berhasil.');
   }
   async function resetPassword() {
-    if (!supabase || !authEmail) return setNotice('Masukkan email terlebih dahulu.');
-    const { error } = await supabase.auth.resetPasswordForEmail(authEmail, { redirectTo: window.location.origin });
-    setNotice(error ? error.message : 'Link reset password telah dikirim ke email.');
+  setNotice('Untuk keamanan, reset password harus menggunakan sesi admin yang terverifikasi. Silakan login sebagai admin terlebih dahulu.');
+}
   }
   async function saveTransaction(e) {
     e.preventDefault();
