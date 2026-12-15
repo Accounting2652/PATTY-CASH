@@ -74,7 +74,7 @@ export default function App() {
     setNotice(error ? error.message : authMode === 'signup' ? 'Pendaftaran berhasil. Periksa email untuk verifikasi jika diminta.' : 'Login berhasil.');
   }
   async function resetPassword() {
-  setNotice('Untuk keamanan, reset password harus menggunakan sesi admin yang terverifikasi. Silakan login sebagai admin terlebih dahulu.');
+  setNotice('Untuk keamanan, reset password bisa otomatis muncul tanpa pindah jika email admin.');
 }
   }
   async function saveTransaction(e) {
