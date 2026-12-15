@@ -7,7 +7,7 @@ import * as XLSX from 'xlsx';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
-const DEFAULT_CATEGORIES = ['ATK', 'Transport', 'Makan', 'Dinas', 'P3K', 'Cleaning & Pantry', 'Entertainment', 'Lainnya'];
+const DEFAULT_CATEGORIES = ['ATK', 'Transport', 'Makan', 'Dinas', 'P3K', 'Cleaning & Pantry', 'Entertainment', 'Claim', 'Lainnya'];
 const COLORS = ['#38bdf8', '#0ea5e9', '#0284c7', '#7dd3fc', '#0369a1', '#bae6fd', '#64748b', '#a5f3fc'];
 const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
