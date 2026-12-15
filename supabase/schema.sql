@@ -48,7 +48,7 @@ create table if not exists public.company_settings (
 insert into public.company_settings(id, company_name) values (1, 'Nama Perusahaan') on conflict (id) do nothing;
 
 insert into public.categories(name) values
- ('ATK'), ('P3K'), ('Cleaning & Pantry'), ('Makan'), ('Operasional'), ('Lainnya')
+ ('ATK'), ('Transport'), ('Makan'), ('Dinas'), ('P3K'), ('Cleaning & Pantry'), ('Entertainment'), ('Lainnya')
 on conflict (name) do nothing;
 
 insert into public.cash_accounts(name, opening_balance) values
@@ -74,12 +74,19 @@ for each row execute procedure public.handle_new_user();
 create or replace function public.current_user_role()
 returns text language sql stable security definer set search_path = public
 as $$ select role from public.profiles where id = auth.uid() $$;
+-- The configured owner email is an admin even if an older profile row still says viewer.
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public
-as $$ select coalesce(public.current_user_role() = 'admin', false) $$;
+as $
+  select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
+      or coalesce(public.current_user_role() = 'admin', false)
+$;
 create or replace function public.can_write_cash()
 returns boolean language sql stable security definer set search_path = public
-as $$ select coalesce(public.current_user_role() in ('admin','finance'), false) $$;
+as $
+  select coalesce((auth.jwt() ->> 'email') = 'acountingapp26@gmail.com', false)
+      or coalesce(public.current_user_role() in ('admin','finance'), false)
+$;
 
 alter table public.profiles enable row level security;
 alter table public.cash_accounts enable row level security;
