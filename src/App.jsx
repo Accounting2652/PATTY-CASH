@@ -10,7 +10,7 @@ const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supa
 const DEFAULT_CATEGORIES = ['ATK', 'P3K', 'Cleaning & Pantry', 'Makan', 'Operasional', 'Lainnya'];
 const COLORS = ['#38bdf8', '#0ea5e9', '#0284c7', '#7dd3fc', '#0369a1', '#bae6fd', '#64748b', '#a5f3fc'];
 const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const monthNow = () => today().slice(0, 7);
 
 export default function App() {
@@ -80,13 +80,41 @@ export default function App() {
   
   async function saveTransaction(e) {
     e.preventDefault();
-    const payload = { account_id: form.account_id, transaction_date: form.transaction_date, type: form.type, category: form.category === 'Lainnya' ? (form.custom_category.trim() || 'Lainnya') : form.category, description: form.description, amount: Number(form.amount), reference_no: form.reference_no || null, created_by: session.user.id };
-    if (!payload.account_id || !payload.amount || payload.amount <= 0) return setNotice('Pilih kas dan isi nominal lebih dari nol.');
-    const result = editing
-      ? await supabase.from('transactions').update(payload).eq('id', editing.id)
-      : await supabase.from('transactions').insert(payload);
-    if (result.error) setNotice(result.error.message);
-    else { setModal(''); setEditing(null); setNotice('Transaksi berhasil disimpan.'); await loadData(); }
+    if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
+    const amount = Number(form.amount);
+    const description = form.description.trim();
+    const category = form.category === 'Lainnya' ? (form.custom_category.trim() || 'Lainnya') : form.category;
+    if (!form.account_id || !accounts.some(account => account.id === form.account_id)) return setNotice('Pilih sumber kas yang tersedia.');
+    if (!form.transaction_date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(form.transaction_date)) return setNotice('Pilih tanggal transaksi yang valid.');
+    if (!Number.isFinite(amount) || amount <= 0) return setNotice('Nominal harus lebih besar dari nol.');
+    if (!description) return setNotice('Keterangan transaksi wajib diisi.');
+    if (!category) return setNotice('Pilih kategori transaksi.');
+    const payload = {
+      account_id: form.account_id,
+      transaction_date: form.transaction_date,
+      type: form.type,
+      category,
+      description,
+      amount,
+      reference_no: form.reference_no.trim() || null,
+      created_by: session.user.id
+    };
+    setNotice('Menyimpan transaksi...');
+    try {
+      const result = editing
+        ? await supabase.from('transactions').update(payload).eq('id', editing.id).select('id').single()
+        : await supabase.from('transactions').insert(payload).select('id').single();
+      if (result.error) {
+        setNotice(`Transaksi gagal disimpan: ${result.error.message}`);
+        return;
+      }
+      setModal('');
+      setEditing(null);
+      setNotice(editing ? 'Perubahan transaksi berhasil disimpan.' : 'Transaksi berhasil ditambahkan.');
+      await loadData();
+    } catch (error) {
+      setNotice(`Terjadi kesalahan saat menyimpan transaksi: ${error.message || 'Silakan coba lagi.'}`);
+    }
   }
   async function deleteTransaction(row) {
     if (!confirm('Hapus transaksi ini?')) return;
@@ -147,8 +175,8 @@ export default function App() {
   const pieData = Object.values(monthRows.filter(t => t.type === 'expense').reduce((acc, t) => { acc[t.category] = (acc[t.category] || 0) + Number(t.amount); return acc; }, {})).length
     ? Object.entries(monthRows.filter(t => t.type === 'expense').reduce((acc, t) => { acc[t.category] = (acc[t.category] || 0) + Number(t.amount); return acc; }, {})).map(([name, value]) => ({ name, value }))
     : [];
-  const canWrite = ['admin', 'finance'].includes(profile?.role);
   const isAdmin = profile?.role === 'admin' || session?.user?.email?.toLowerCase() === 'acountingapp26@gmail.com';
+  const canWrite = isAdmin || profile?.role === 'finance';
 
   function exportExcel() {
     const rows = filtered.map(t => ({ Tanggal: t.transaction_date, Kas: t.cash_accounts?.name || '', Jenis: t.type === 'income' ? 'Masuk' : 'Keluar', Kategori: t.category, Keterangan: t.description, 'No. Referensi': t.reference_no || '', Nominal: Number(t.amount) }));
