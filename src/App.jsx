@@ -86,7 +86,7 @@ export default function App() {
     const description = form.description.trim();
     const category = form.category === 'Lainnya' ? (form.custom_category.trim() || 'Lainnya') : form.category;
     if (!form.account_id || !accounts.some(account => account.id === form.account_id)) return setNotice('Pilih sumber kas yang tersedia.');
-    if (!form.transaction_date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(form.transaction_date)) return setNotice('Pilih tanggal transaksi yang valid.');
+    if (!form.transaction_date || !/^\d{4}-\d{2}-\d{2}$/.test(form.transaction_date)) return setNotice('Pilih tanggal transaksi yang valid.');
     if (!Number.isFinite(amount) || amount <= 0) return setNotice('Nominal harus lebih besar dari nol.');
     if (!description) return setNotice('Keterangan transaksi wajib diisi.');
     if (!category) return setNotice('Pilih kategori transaksi.');
