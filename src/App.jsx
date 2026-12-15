@@ -76,7 +76,7 @@ export default function App() {
   async function resetPassword() {
   setNotice('Untuk keamanan, reset password bisa otomatis muncul tanpa pindah jika email admin.');
 }
-  }
+  
   async function saveTransaction(e) {
     e.preventDefault();
     const payload = { account_id: form.account_id, transaction_date: form.transaction_date, type: form.type, category: form.category === 'Lainnya' ? (form.custom_category.trim() || 'Lainnya') : form.category, description: form.description, amount: Number(form.amount), reference_no: form.reference_no || null, created_by: session.user.id };
