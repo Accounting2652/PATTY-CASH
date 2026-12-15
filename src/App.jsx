@@ -170,14 +170,22 @@ export default function App() {
     const { error } = await supabase.storage.from('company-assets').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
     if (error) return setNotice(`Gagal upload logo: ${error.message}. Jalankan SQL pengaturan penyimpanan logo di Supabase.`);
     const { data } = supabase.storage.from('company-assets').getPublicUrl(path);
-    setCompany(current => ({ ...current, logo_url: data.publicUrl }));
-    setNotice('Logo berhasil diunggah. Klik Simpan pengaturan untuk menerapkan logo.');
+    const nextCompany = { ...company, logo_url: data.publicUrl };
+    const { error: saveError } = await supabase.from('company_settings').upsert(
+      { id: 1, company_name: nextCompany.company_name || 'Nama Perusahaan', logo_url: data.publicUrl, updated_at: new Date().toISOString() },
+      { onConflict: 'id' }
+    );
+    if (saveError) return setNotice(`Foto berhasil diunggah, tetapi gagal menyimpan pengaturan logo: ${saveError.message}`);
+    setCompany(nextCompany);
+    setNotice('Logo berhasil diunggah dan disimpan. Logo akan tetap tampil saat aplikasi dibuka kembali.');
+    await loadData();
   }
   async function saveCompany(e) {
     e.preventDefault();
     const payload = { company_name: company.company_name, logo_url: company.logo_url };
     const { error } = await supabase.from('company_settings').upsert({ id: 1, ...payload, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-    setNotice(error ? error.message : 'Pengaturan perusahaan disimpan.'); if (!error) loadData();
+    setNotice(error ? `Gagal menyimpan pengaturan: ${error.message}` : 'Pengaturan perusahaan disimpan.');
+    if (!error) await loadData();
   }
 
   const filtered = useMemo(() => transactions.filter(t => t.transaction_date?.startsWith(month) && [t.description, t.category, t.reference_no, t.cash_accounts?.name].join(' ').toLowerCase().includes(search.toLowerCase())), [transactions, month, search]);
