@@ -81,11 +81,12 @@ export default function App() {
   async function saveTransaction(e) {
     e.preventDefault();
     if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
-    const amount = Number(form.amount);
+    if (!canWrite) return setNotice('Akun ini tidak memiliki izin untuk menyimpan transaksi.');
+    const amount = Number(String(form.amount).replace(/,/g, ''));
     const description = form.description.trim();
     const category = form.category === 'Lainnya' ? (form.custom_category.trim() || 'Lainnya') : form.category;
     if (!form.account_id || !accounts.some(account => account.id === form.account_id)) return setNotice('Pilih sumber kas yang tersedia.');
-    if (!form.transaction_date || !/^\d{4}-\d{2}-\d{2}$/.test(form.transaction_date)) return setNotice('Pilih tanggal transaksi yang valid.');
+    if (!form.transaction_date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(form.transaction_date)) return setNotice('Pilih tanggal transaksi yang valid.');
     if (!Number.isFinite(amount) || amount <= 0) return setNotice('Nominal harus lebih besar dari nol.');
     if (!description) return setNotice('Keterangan transaksi wajib diisi.');
     if (!category) return setNotice('Pilih kategori transaksi.');
@@ -99,9 +100,10 @@ export default function App() {
       reference_no: form.reference_no.trim() || null,
       created_by: session.user.id
     };
+    const wasEditing = Boolean(editing);
     setNotice('Menyimpan transaksi...');
     try {
-      const result = editing
+      const result = wasEditing
         ? await supabase.from('transactions').update(payload).eq('id', editing.id).select('id').single()
         : await supabase.from('transactions').insert(payload).select('id').single();
       if (result.error) {
@@ -110,7 +112,7 @@ export default function App() {
       }
       setModal('');
       setEditing(null);
-      setNotice(editing ? 'Perubahan transaksi berhasil disimpan.' : 'Transaksi berhasil ditambahkan.');
+      setNotice(wasEditing ? 'Perubahan transaksi berhasil disimpan.' : 'Transaksi berhasil ditambahkan.');
       await loadData();
     } catch (error) {
       setNotice(`Terjadi kesalahan saat menyimpan transaksi: ${error.message || 'Silakan coba lagi.'}`);
@@ -123,10 +125,30 @@ export default function App() {
   }
   async function saveAccount(e) {
     e.preventDefault();
-    const payload = { name: accountForm.name.trim(), opening_balance: Number(accountForm.opening_balance) };
-    if (!payload.name) return;
-    const { error } = editing ? await supabase.from('cash_accounts').update(payload).eq('id', editing.id) : await supabase.from('cash_accounts').insert(payload);
-    setNotice(error ? error.message : 'Kas berhasil disimpan.'); if (!error) { setModal(''); setEditing(null); loadData(); }
+    if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
+    if (!isAdmin) return setNotice('Hanya admin yang dapat menyimpan saldo awal atau mengelola kas.');
+    const name = accountForm.name.trim();
+    const openingBalance = Number(String(accountForm.opening_balance).replace(/,/g, ''));
+    if (!name) return setNotice('Nama kas wajib diisi.');
+    if (!Number.isFinite(openingBalance) || openingBalance < 0) return setNotice('Saldo awal harus berupa angka nol atau lebih.');
+    const payload = { name, opening_balance: openingBalance };
+    const wasEditing = Boolean(editing);
+    setNotice('Menyimpan saldo awal...');
+    try {
+      const result = wasEditing
+        ? await supabase.from('cash_accounts').update(payload).eq('id', editing.id).select('id').single()
+        : await supabase.from('cash_accounts').insert(payload).select('id').single();
+      if (result.error) {
+        setNotice(`Saldo awal gagal disimpan: ${result.error.message}`);
+        return;
+      }
+      setModal('');
+      setEditing(null);
+      setNotice(wasEditing ? 'Saldo awal berhasil diperbarui.' : 'Saldo awal berhasil disimpan.');
+      await loadData();
+    } catch (error) {
+      setNotice(`Terjadi kesalahan saat menyimpan saldo awal: ${error.message || 'Silakan coba lagi.'}`);
+    }
   }
   async function saveCategory(e) {
     e.preventDefault();
