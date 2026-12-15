@@ -148,7 +148,7 @@ export default function App() {
     ? Object.entries(monthRows.filter(t => t.type === 'expense').reduce((acc, t) => { acc[t.category] = (acc[t.category] || 0) + Number(t.amount); return acc; }, {})).map(([name, value]) => ({ name, value }))
     : [];
   const canWrite = ['admin', 'finance'].includes(profile?.role);
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = profile?.role === 'admin' || session?.user?.email?.toLowerCase() === 'acountingapp26@gmail.com';
 
   function exportExcel() {
     const rows = filtered.map(t => ({ Tanggal: t.transaction_date, Kas: t.cash_accounts?.name || '', Jenis: t.type === 'income' ? 'Masuk' : 'Keluar', Kategori: t.category, Keterangan: t.description, 'No. Referensi': t.reference_no || '', Nominal: Number(t.amount) }));
