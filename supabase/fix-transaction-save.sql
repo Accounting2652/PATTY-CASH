@@ -120,3 +120,15 @@ select
   (select count(*) from public.cash_accounts) as jumlah_sumber_kas,
   (select count(*) from public.categories) as jumlah_kategori,
   (select role from public.profiles where id = auth.uid()) as role_pengguna;
+
+-- PostgreSQL table privileges are separate from Row Level Security policies.
+-- Grant the authenticated role the SQL privileges needed by the app;
+-- RLS policies above still decide which rows/actions are allowed.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table
+  public.cash_accounts,
+  public.categories,
+  public.transactions,
+  public.company_settings
+to authenticated;
+grant select, update on table public.profiles to authenticated;
