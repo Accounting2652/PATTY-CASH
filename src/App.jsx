@@ -58,7 +58,7 @@ export default function App() {
       supabase.from('transactions').select('*, cash_accounts(name)').order('transaction_date', { ascending: false }),
       supabase.from('categories').select('*').order('name'),
       supabase.from('company_settings').select('*').limit(1).maybeSingle(),
-      supabase.from('claim_requests').select('*').eq('created_by', session?.user?.id).order('created_at', { ascending: false })
+      supabase.from('claim_requests').select('*').order('created_at', { ascending: false })
     ]);
     if (p.data) setProfile(p.data);
     if (a.data) setAccounts(a.data);
@@ -66,7 +66,7 @@ export default function App() {
     if (c.data) setCategories(c.data);
     if (s.data) setCompany(s.data);
     if (claimResult.data) setClaims(claimResult.data);
-    const err = [p.error, a.error, t.error, c.error].find(Boolean);
+    const err = [p.error, a.error, t.error, c.error, claimResult.error].find(Boolean);
     if (err) setNotice(err.message);
     setLoading(false);
   }
@@ -321,7 +321,7 @@ export default function App() {
           </div>
           <div className="claim-actions"><button className="primary" type="submit">Simpan Pengajuan</button><button className="secondary" type="button" onClick={()=>printClaim()}>Cetak Formulir</button></div>
         </form>
-        <div className="panel no-print"><h3>Riwayat Pengajuan Klaim</h3><div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama Pengaju</th><th>Keperluan</th><th>Total</th><th>Aksi</th></tr></thead><tbody>{claims.length ? claims.map(row=><tr key={row.id}><td>{row.claim_date}</td><td>{row.applicant}</td><td>{row.purpose}</td><td>{money(row.total)}</td><td><div className="row-actions"><button className="icon-btn" onClick={()=>editClaim(row)} title="Edit"><Pencil size={15}/></button><button className="icon-btn" onClick={()=>printClaim(row)} title="Cetak">Cetak</button><button className="icon-btn danger" onClick={()=>deleteClaim(row)} title="Hapus"><Trash2 size={15}/></button></div></td></tr>) : <tr><td colSpan="5" className="empty-row">Belum ada pengajuan klaim.</td></tr>}</tbody></table></div></div>
+        <div className="panel no-print"><h3>Riwayat Pengajuan Klaim</h3><div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama Pengaju</th><th>Keperluan</th><th>Total</th><th>Aksi</th></tr></thead><tbody>{claims.length ? claims.map(row=><tr key={row.id}><td>{row.claim_date}</td><td>{row.applicant}</td><td>{row.purpose}</td><td>{money(row.total)}</td><td><div className="row-actions">{row.created_by === session.user.id && <><button className="icon-btn" onClick={()=>editClaim(row)} title="Edit"><Pencil size={15}/></button><button className="icon-btn danger" onClick={()=>deleteClaim(row)} title="Hapus"><Trash2 size={15}/></button></>}<button className="icon-btn" onClick={()=>printClaim(row)} title="Cetak">Cetak</button></div></td></tr>) : <tr><td colSpan="5" className="empty-row">Belum ada pengajuan klaim.</td></tr>}</tbody></table></div></div>
       </div>}
 
             {page === 'accounts' && <><section className="page-toolbar"><div><h1>Daftar Kas</h1><p>Kelola saldo awal Petty Cash Kantor dan FM.</p></div><button className="primary" onClick={() => openAccount()} disabled={!isAdmin}><Plus size={17}/>Tambah Kas</button></section><div className="account-grid">{balances.map(a => <div className="account-card" key={a.id}><div className="account-head"><span className="account-icon"><Wallet/></span>{isAdmin && <button className="icon-btn" onClick={() => openAccount(a)}><Pencil size={16}/></button>}</div><p>{a.name.toLowerCase().includes("petty cash") ? a.name : `Petty Cash ${a.name}`}</p><small>Saldo awal</small><h3>{money(a.opening_balance)}</h3><small>Saldo saat ini</small><h2>{money(a.balance)}</h2><small>Selisih saldo</small><h3>{money(a.difference)}</h3></div>)}</div></>}
