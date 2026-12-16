@@ -52,21 +52,19 @@ export default function App() {
   async function loadData() {
     if (!supabase) return;
     setLoading(true);
-    const [p, a, t, c, s] = await Promise.all([
+    const [p, a, t, c, s, claimResult] = await Promise.all([
       supabase.from('profiles').select('*').single(),
       supabase.from('cash_accounts').select('*').order('created_at'),
       supabase.from('transactions').select('*, cash_accounts(name)').order('transaction_date', { ascending: false }),
       supabase.from('categories').select('*').order('name'),
       supabase.from('company_settings').select('*').limit(1).maybeSingle(),
-      supabase.from('claim_requests').select('*').order('created_at', { ascending: false })
+      supabase.from('claim_requests').select('*').eq('created_by', session?.user?.id).order('created_at', { ascending: false })
     ]);
     if (p.data) setProfile(p.data);
     if (a.data) setAccounts(a.data);
     if (t.data) setTransactions(t.data);
     if (c.data) setCategories(c.data);
     if (s.data) setCompany(s.data);
-    if (arguments.length === 0) { /* keep load sequence stable */ }
-    const claimResult = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
     if (claimResult.data) setClaims(claimResult.data);
     const err = [p.error, a.error, t.error, c.error].find(Boolean);
     if (err) setNotice(err.message);
@@ -260,7 +258,7 @@ export default function App() {
     if (result.error) return setNotice('Pengajuan klaim gagal disimpan: ' + result.error.message);
     setNotice(claimEditing ? 'Pengajuan klaim berhasil diperbarui.' : 'Pengajuan klaim berhasil disimpan.');
     newClaim();
-    const { data } = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
+    const { data } = await supabase.from('claim_requests').select('*').eq('created_by', session?.user?.id).order('created_at', { ascending: false });
     if (data) setClaims(data);
   }
   async function deleteClaim(row) {
@@ -304,7 +302,7 @@ export default function App() {
       {page === 'transactions' && <><section className="page-toolbar"><div><h1>Riwayat Transaksi</h1><p>Catat dan pantau kas masuk maupun keluar.</p></div><button className="primary" onClick={() => openTransaction()} disabled={!canWrite}><Plus size={17}/>Tambah Transaksi</button></section><div className="panel"><div className="filters"><input type="month" value={month} onChange={e => setMonth(e.target.value)}/><div className="search-box"><Search size={17}/><input placeholder="Cari transaksi..." value={search} onChange={e => setSearch(e.target.value)}/></div><button className="secondary" onClick={exportExcel}><Download size={16}/>Export Excel</button></div><TransactionTable rows={filtered} canWrite={canWrite} onEdit={openTransaction} onDelete={deleteTransaction}/></div></>}
       {page === 'claims' && <div className="claim-page">
         <section className="page-toolbar no-print"><div><h1>Pengajuan Klaim</h1><p>Buat, simpan, edit, hapus, dan cetak formulir pengajuan klaim.</p></div><button className="secondary" onClick={newClaim}>Form Baru</button></section>
-        <form className="panel claim-form no-print" onSubmit={saveClaim}>
+        <form className="panel claim-form" onSubmit={saveClaim}>
           <div className="claim-paper">
             <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KLAIM</h3>
             <div className="claim-docno">No. Dok : ____________________</div>
