@@ -34,13 +34,13 @@
 .claim-warning{font-size:10px;line-height:1.6;margin-top:10px}
 .claim-actions{display:flex;gap:9px;justify-content:flex-end;margin:12px 0}
 @media print{
- @page{size:A4 portrait;margin:10mm}
+ @page{size:A4 portrait;margin:0}
  body{background:#fff!important}
  .sidebar,.topbar,.notice-bar,.no-print,.claim-actions{display:none!important}
  .main-content{margin:0!important;padding:0!important;max-width:none!important}
  .claim-page{display:block!important}
  .claim-form{border:0!important;padding:0!important;margin:0!important}
- .claim-paper{border:0;padding:0;max-width:none}
+ .claim-paper{border:0;padding:10mm;max-width:none}
  .claim-paper h2{font-size:13pt}.claim-paper>h3{font-size:12pt}
  .claim-items th,.claim-items td{font-size:8pt;padding:3px}
  .claim-fields label{font-size:9pt}
