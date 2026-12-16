@@ -5,3 +5,46 @@
 @media(max-width:700px){.sidebar{transform:translateX(-100%);transition:transform .2s;width:270px}.sidebar.open{transform:translateX(0)}.scrim{display:block;position:fixed;inset:0;background:#0f172a66;z-index:15}.main-content{margin-left:0;padding:0 15px 30px}.topbar{height:75px;margin-bottom:20px}.menu-toggle,.mobile-close{display:inline-grid}.topbar{justify-content:flex-start;gap:10px}.top-actions{margin-left:auto}.today-label{display:none}.welcome-row,.page-toolbar{align-items:flex-start;gap:12px;flex-direction:column}.stats-grid{grid-template-columns:1fr}.account-grid{grid-template-columns:1fr 1fr}.filters{flex-wrap:wrap}.filters .search-box{order:3;flex-basis:100%}.toolbar-actions{flex-wrap:wrap}.account-card h2{font-size:17px}.panel{padding:14px}.login-card{padding:25px}}
 @media(max-width:390px){.account-grid{grid-template-columns:1fr}.topbar h2{font-size:16px}}
 .logo-upload-section{display:grid;gap:9px}.field-label{font-size:11px;font-weight:700;color:#475569}.logo-upload-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.logo-preview,.logo-placeholder{width:112px;height:84px;object-fit:contain;border:1px solid var(--line);border-radius:10px;padding:9px;background:#fff}.logo-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#94a3b8;font-size:10px}.logo-upload-actions{display:grid;justify-items:start;gap:8px}.logo-upload-actions small{font-size:10px;color:#94a3b8}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+
+/* Form pengajuan klaim */
+.claim-paper{background:#fff;color:#111;padding:18px;max-width:980px;margin:auto;border:1px solid #d5dce5}
+.claim-paper h2,.claim-paper>h3{text-align:center;margin:2px 0;font-size:16px;color:#111}
+.claim-paper>h3{font-size:15px;margin-bottom:8px}
+.claim-docno{text-align:right;font-size:12px;margin:8px 0}
+.claim-head-grid{display:grid;grid-template-columns:1.25fr .8fr;gap:18px}
+.claim-fields{display:grid;gap:6px}
+.claim-fields label{display:grid;grid-template-columns:155px 1fr;align-items:center;font-size:11px;color:#111}
+.claim-fields input,.claim-fields select,.claim-items input,.claim-notes textarea,.claim-sign input{border:0;border-bottom:1px solid #555;border-radius:0;padding:5px;font-size:11px;min-width:0;color:#111;background:transparent}
+.claim-sign{display:grid;grid-template-columns:1fr 1fr;align-self:start;margin-top:12px}
+.claim-sign>div{text-align:center;border:1px solid #111;font-size:11px}
+.claim-sign>div+div{border-left:0}
+.claim-sign b{display:block;padding:6px;border-bottom:1px solid #111}
+.sign-space{height:90px}
+.claim-sign input{text-align:center;width:100%;border-top:1px solid #111}
+.claim-paper h4{font-size:12px;font-weight:500;margin:22px 0 6px}
+.claim-items{white-space:normal;border-collapse:collapse}
+.claim-items th,.claim-items td{border:1px solid #111;color:#111;text-align:center;padding:4px;font-size:10px}
+.claim-items th{background:#f2f2f2}
+.claim-items td input{width:100%;text-align:center;border:0;padding:5px 2px}
+.claim-items td:nth-child(2) input{text-align:left}
+.claim-items tfoot th{text-align:right}
+.claim-notes{display:grid;gap:5px;margin-top:12px;font-size:11px}
+.claim-notes textarea{border:1px solid #888}
+.claim-warning{font-size:10px;line-height:1.6;margin-top:10px}
+.claim-actions{display:flex;gap:9px;justify-content:flex-end;margin:12px 0}
+@media print{
+ @page{size:A4 portrait;margin:10mm}
+ body{background:#fff!important}
+ .sidebar,.topbar,.notice-bar,.no-print,.claim-actions{display:none!important}
+ .main-content{margin:0!important;padding:0!important;max-width:none!important}
+ .claim-page{display:block!important}
+ .claim-form{border:0!important;padding:0!important;margin:0!important}
+ .claim-paper{border:0;padding:0;max-width:none}
+ .claim-paper h2{font-size:13pt}.claim-paper>h3{font-size:12pt}
+ .claim-items th,.claim-items td{font-size:8pt;padding:3px}
+ .claim-fields label{font-size:9pt}
+ .claim-fields input,.claim-fields select{font-size:9pt}
+ .claim-sign{margin-top:10px}
+}
+@media(max-width:700px){.claim-head-grid{grid-template-columns:1fr}.claim-fields label{grid-template-columns:125px 1fr}.claim-paper{padding:10px}.claim-sign{max-width:400px}}
