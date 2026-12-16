@@ -304,7 +304,7 @@ export default function App() {
         <section className="page-toolbar no-print"><div><h1>Pengajuan Klaim</h1><p>Buat, simpan, edit, hapus, dan cetak formulir pengajuan klaim.</p></div><button className="secondary" onClick={newClaim}>Form Baru</button></section>
         <form className="panel claim-form" onSubmit={saveClaim}>
           <div className="claim-paper">
-            <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KLAIM</h3>
+            <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KAS KECIL (PETTY CASH)</h3>
             <div className="claim-docno">No. Dok : ____________________</div>
             <div className="claim-head-grid"><div className="claim-fields">
               <label>Hari / Tanggal<input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
