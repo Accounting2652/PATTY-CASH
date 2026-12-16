@@ -294,11 +294,12 @@ export default function App() {
     if (claimForm.items.some(item => item.name.trim() && (!(Number(item.qty) > 0) || !(Number(item.price) > 0)))) return setNotice('Qty dan harga satuan setiap rincian harus lebih besar dari nol.');
     const total = filledItems.reduce((sum,item) => sum + Number(item.qty) * Number(item.price), 0);
     const payload = { ...claimForm, total, created_by: session.user.id };
+    if (!payload.doc_no) delete payload.doc_no;
     const wasEditing = Boolean(claimEditing);
     let claimId = claimEditing?.id;
     const savedClaim = wasEditing
-      ? await supabase.from('claim_requests').update(payload).eq('id', claimId).select('id').single()
-      : await supabase.from('claim_requests').insert(payload).select('id').single();
+      ? await supabase.from('claim_requests').update(payload).eq('id', claimId).select('id, doc_no').single()
+      : await supabase.from('claim_requests').insert(payload).select('id, doc_no').single();
     if (savedClaim.error) return setNotice('Pengajuan gagal disimpan: ' + savedClaim.error.message);
     claimId = savedClaim.data.id;
     const oldReferenceNumbers = wasEditing
@@ -344,7 +345,7 @@ export default function App() {
       if (removed.error) return setNotice('Transaksi baru sudah dibuat, tetapi transaksi lama gagal dibersihkan: ' + removed.error.message);
     }
     setNotice(wasEditing ? 'Pengajuan diperbarui dan transaksi kas keluar disinkronkan.' : 'Pengajuan tersimpan dan otomatis masuk ke transaksi kas keluar.');
-    const savedDocument = { ...claimForm, id: claimId, doc_no: savedClaim.data.doc_no, items: savedItems };
+    const savedDocument = { ...claimForm, id: claimId, doc_no: savedClaim.data.doc_no || claimForm.doc_no, items: savedItems };
     setClaimEditing(savedDocument);
     setClaimForm(savedDocument);
     const { data } = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
