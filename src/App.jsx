@@ -244,7 +244,7 @@ export default function App() {
 
   function referencePrefix(accountId) {
     const account = accounts.find(item => item.id === accountId);
-    return /\\bfm\\b/i.test(account?.name || '') ? 'PCFM' : 'PCK';
+    return /\bfm\b/i.test(account?.name || '') ? 'PCFM' : 'PCK';
   }
 
   async function createReferenceNumbers(accountId, quantity = 1) {
