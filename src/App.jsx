@@ -406,7 +406,7 @@ export default function App() {
             <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KAS KECIL (PETTY CASH)</h3>
             <div className="claim-docno">No. Dok : ____________________</div>
             <div className="claim-head-grid"><div className="claim-fields">
-              <label>Hari / Tanggal :<strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
+              <label>Hari / Tanggal :<span className="claim-date-wrap"><strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><span className="claim-date-underline"></span></span><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
               <label>Nama Penerima :<input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
               <label>Jenis Klaim / Kategori :<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}>{[...new Set([...DEFAULT_CATEGORIES,...categories.map(c=>c.name)])].map(category=><option key={category} value={category}>{category}</option>)}</select></label>
               <label>Transaksi :<input value={claimForm.purpose} onChange={e=>setClaimForm({...claimForm,purpose:e.target.value})}/></label>
