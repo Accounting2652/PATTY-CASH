@@ -41,6 +41,10 @@ export default function App() {
   const logoInputRef = useRef(null);
 
   useEffect(() => {
+    if (!claimForm.account_id && accounts.length) setClaimForm(previous => ({ ...previous, account_id: accounts[0].id }));
+  }, [accounts, claimForm.account_id]);
+
+  useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (data.session) loadData(); else setLoading(false); });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
@@ -314,7 +318,7 @@ export default function App() {
   }
   function editClaim(row) {
     setClaimEditing(row);
-    setClaimForm({ ...row, items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) });
+    setClaimForm({ ...row, account_id: row.account_id || accounts[0]?.id || '', claim_type: row.claim_type || DEFAULT_CATEGORIES[0], items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) });
     window.scrollTo({top:0, behavior:'smooth'});
   }
   function printClaim(row = null) {
