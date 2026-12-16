@@ -119,3 +119,7 @@
 
 /* Kepala tabel dibuat polos tanpa warna latar. */
 th { background: transparent !important; }
+
+/* Garis isian tanggal tepat di bawah teks tanggal, sejajar dengan awal teksnya. */
+.claim-date-wrap{display:flex;flex-direction:column;align-items:stretch;min-width:0;line-height:1.05}
+.claim-date-underline{display:block;width:100%;height:2px;border-bottom:1px solid #555;margin-top:-1px}
