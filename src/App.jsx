@@ -21,6 +21,9 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [claims, setClaims] = useState([]);
+  const [claimEditing, setClaimEditing] = useState(null);
+  const [claimForm, setClaimForm] = useState({ claim_date: today(), applicant: '', claim_type: 'Reimbursement', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
   const [categories, setCategories] = useState([]);
   const [company, setCompany] = useState({ company_name: 'Nama Perusahaan', logo_url: '' });
   const [month, setMonth] = useState(monthNow());
@@ -54,13 +57,17 @@ export default function App() {
       supabase.from('cash_accounts').select('*').order('created_at'),
       supabase.from('transactions').select('*, cash_accounts(name)').order('transaction_date', { ascending: false }),
       supabase.from('categories').select('*').order('name'),
-      supabase.from('company_settings').select('*').limit(1).maybeSingle()
+      supabase.from('company_settings').select('*').limit(1).maybeSingle(),
+      supabase.from('claim_requests').select('*').order('created_at', { ascending: false })
     ]);
     if (p.data) setProfile(p.data);
     if (a.data) setAccounts(a.data);
     if (t.data) setTransactions(t.data);
     if (c.data) setCategories(c.data);
     if (s.data) setCompany(s.data);
+    if (arguments.length === 0) { /* keep load sequence stable */ }
+    const claimResult = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
+    if (claimResult.data) setClaims(claimResult.data);
     const err = [p.error, a.error, t.error, c.error].find(Boolean);
     if (err) setNotice(err.message);
     setLoading(false);
@@ -237,6 +244,43 @@ export default function App() {
   }
   function openAccount(row = null) { setEditing(row); setAccountForm(row ? { name: row.name, opening_balance: String(row.opening_balance) } : { name: '', opening_balance: '0' }); setModal('account'); }
 
+  const claimTotal = claimForm.items.reduce((sum, item) => sum + (Number(item.qty || 0) * Number(item.price || 0)), 0);
+  function newClaim() {
+    setClaimEditing(null);
+    setClaimForm({ claim_date: today(), applicant: '', claim_type: 'Reimbursement', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
+  }
+  async function saveClaim(e) {
+    e.preventDefault();
+    if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
+    if (!claimForm.applicant.trim()) return setNotice('Nama pengaju wajib diisi.');
+    const payload = { ...claimForm, total: claimForm.items.reduce((sum,item)=>sum + Number(item.qty||0)*Number(item.price||0),0), created_by: session.user.id };
+    const result = claimEditing
+      ? await supabase.from('claim_requests').update(payload).eq('id', claimEditing.id)
+      : await supabase.from('claim_requests').insert(payload);
+    if (result.error) return setNotice('Pengajuan klaim gagal disimpan: ' + result.error.message);
+    setNotice(claimEditing ? 'Pengajuan klaim berhasil diperbarui.' : 'Pengajuan klaim berhasil disimpan.');
+    newClaim();
+    const { data } = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
+    if (data) setClaims(data);
+  }
+  async function deleteClaim(row) {
+    if (!confirm('Hapus pengajuan klaim ini?')) return;
+    const { error } = await supabase.from('claim_requests').delete().eq('id', row.id);
+    if (error) return setNotice('Gagal menghapus klaim: ' + error.message);
+    setClaims(claims.filter(item => item.id !== row.id));
+    setNotice('Pengajuan klaim dihapus.');
+  }
+  function editClaim(row) {
+    setClaimEditing(row);
+    setClaimForm({ ...row, items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) });
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function printClaim(row = null) {
+    if (row) { setClaimForm({ ...row, items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) }); }
+    setTimeout(() => window.print(), 100);
+  }
+
+
   if (!supabase) return <div className="setup-screen"><div className="login-card"><div className="brand-mark"><Wallet /></div><h1>Petty Cash Management</h1><p>Hubungkan aplikasi ke proyek Supabase kamu.</p><div className="setup-steps"><b>Konfigurasi GitHub Pages / hosting web</b><p>Tambahkan environment variables berikut pada platform hosting yang kamu gunakan:</p><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_ANON_KEY</code><p>Ambil URL dan anon/public key dari Supabase → Project Settings → API. Jangan gunakan service_role key.</p></div><p className="muted">Database schema tersedia di folder <b>supabase/schema.sql</b>.</p></div></div>;
 
   if (!session) return <div className="setup-screen"><form className="login-card" onSubmit={signIn}><div className="brand-mark"><Wallet /></div><h1>Petty Cash</h1><p>Masuk untuk mengelola kas Kantor dan FM.</p>{authMode === 'signup' && <input placeholder="Nama lengkap" value={authName} onChange={e => setAuthName(e.target.value)} required />}<input type="email" placeholder="Email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} required /><input type="password" placeholder="Password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} required minLength="6" /><button className="primary full" type="submit">{authMode === 'signup' ? 'Daftar akun' : 'Masuk'}</button><button type="button" className="text-button" onClick={resetPassword}>Lupa password?</button><button type="button" className="text-button" onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}>{authMode === 'login' ? 'Buat akun baru' : 'Kembali ke login'}</button>{notice && <div className="notice">{notice}</div>}</form></div>;
@@ -244,11 +288,11 @@ export default function App() {
   return <div className="app-shell">
     <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}><div className="brand"><div className="brand-mark small"><Wallet /></div><div><b>Petty Cash</b><small>Management System</small></div><button className="icon-btn mobile-close" onClick={() => setMobileMenu(false)}><X /></button></div>
       <div className="company-mini">{company.logo_url ? <img src={company.logo_url} /> : <Building2 />}<span>{company.company_name}</span></div>
-      <nav>{[['dashboard','Dashboard',LayoutDashboard],['transactions','Transaksi',ReceiptText],['accounts','Daftar Kas',Wallet],['categories','Kategori',Tags],['reports','Laporan',ChartNoAxesColumn],['settings','Pengaturan',Settings]].map(([id,label,Icon]) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(id); setMobileMenu(false); }}><Icon size={18}/>{label}</button>)}</nav>
+      <nav>{[['dashboard','Dashboard',LayoutDashboard],['transactions','Transaksi',ReceiptText],['accounts','Daftar Kas',Wallet],['categories','Kategori',Tags],['reports','Laporan',ChartNoAxesColumn],['claims','Pengajuan Klaim',ReceiptText],['settings','Pengaturan',Settings]].map(([id,label,Icon]) => <button key={id} className={page === id ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(id); setMobileMenu(false); }}><Icon size={18}/>{label}</button>)}</nav>
       <div className="sidebar-bottom"><div className="user-info"><div className="avatar">{(profile?.full_name || session.user.email).slice(0,1).toUpperCase()}</div><div><b>{profile?.full_name || session.user.email}</b><small>{profile?.role || 'user'}</small></div></div><button className="nav-item" onClick={() => supabase.auth.signOut()}><LogOut size={18}/>Keluar</button></div>
     </aside>
     {mobileMenu && <div className="scrim" onClick={() => setMobileMenu(false)} />}
-    <main className="main-content"><header className="topbar"><button className="icon-btn menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div><small>Workspace / {page}</small><h2>{page === 'dashboard' ? 'Dashboard' : page === 'transactions' ? 'Transaksi' : page === 'accounts' ? 'Daftar Kas' : page === 'categories' ? 'Kategori' : page === 'reports' ? 'Laporan Bulanan' : 'Pengaturan'}</h2></div><div className="top-actions"><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span><button className="icon-btn" onClick={loadData} title="Muat ulang"><RefreshCw size={17}/></button></div></header>
+    <main className="main-content"><header className="topbar"><button className="icon-btn menu-toggle" onClick={() => setMobileMenu(true)}><Menu/></button><div><small>Workspace / {page}</small><h2>{page === 'dashboard' ? 'Dashboard' : page === 'transactions' ? 'Transaksi' : page === 'accounts' ? 'Daftar Kas' : page === 'categories' ? 'Kategori' : page === 'reports' ? 'Laporan Bulanan' : page === 'claims' ? 'Pengajuan Klaim' : 'Pengaturan'}</h2></div><div className="top-actions"><span className="today-label"><CalendarDays size={15}/>{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span><button className="icon-btn" onClick={loadData} title="Muat ulang"><RefreshCw size={17}/></button></div></header>
       {notice && <div className="notice-bar" onClick={() => setNotice('')}>{notice} <X size={15}/></div>}
       {loading ? <div className="loading">Memuat data...</div> : <>
       {page === 'dashboard' && <><section className="welcome-row"><div><h1>Selamat datang 👋</h1><p>Ringkasan kondisi petty cash perusahaan.</p></div><button className="primary" onClick={() => openTransaction()} disabled={!canWrite}><Plus size={17}/>Tambah Transaksi</button></section>
@@ -258,7 +302,31 @@ export default function App() {
         <div className="panel"><div className="panel-head"><div><h3>Ringkasan bulan ini</h3><p>{month}</p></div></div><div className="month-summary"><div><span>Uang masuk</span><b className="green">{money(monthlyIncome)}</b></div><div><span>Uang keluar</span><b className="red">{money(monthlyExpense)}</b></div><div><span>Selisih</span><b>{money(monthlyIncome-monthlyExpense)}</b></div></div><button className="secondary full" onClick={() => setPage('reports')}>Lihat laporan lengkap</button></div></section>
         <TransactionTable rows={transactions.slice(0,6)} canWrite={canWrite} onEdit={openTransaction} onDelete={deleteTransaction} /></>}
       {page === 'transactions' && <><section className="page-toolbar"><div><h1>Riwayat Transaksi</h1><p>Catat dan pantau kas masuk maupun keluar.</p></div><button className="primary" onClick={() => openTransaction()} disabled={!canWrite}><Plus size={17}/>Tambah Transaksi</button></section><div className="panel"><div className="filters"><input type="month" value={month} onChange={e => setMonth(e.target.value)}/><div className="search-box"><Search size={17}/><input placeholder="Cari transaksi..." value={search} onChange={e => setSearch(e.target.value)}/></div><button className="secondary" onClick={exportExcel}><Download size={16}/>Export Excel</button></div><TransactionTable rows={filtered} canWrite={canWrite} onEdit={openTransaction} onDelete={deleteTransaction}/></div></>}
-      {page === 'accounts' && <><section className="page-toolbar"><div><h1>Daftar Kas</h1><p>Kelola saldo awal Petty Cash Kantor dan FM.</p></div><button className="primary" onClick={() => openAccount()} disabled={!isAdmin}><Plus size={17}/>Tambah Kas</button></section><div className="account-grid">{balances.map(a => <div className="account-card" key={a.id}><div className="account-head"><span className="account-icon"><Wallet/></span>{isAdmin && <button className="icon-btn" onClick={() => openAccount(a)}><Pencil size={16}/></button>}</div><p>{a.name.toLowerCase().includes("petty cash") ? a.name : `Petty Cash ${a.name}`}</p><small>Saldo awal</small><h3>{money(a.opening_balance)}</h3><small>Saldo saat ini</small><h2>{money(a.balance)}</h2><small>Selisih saldo</small><h3>{money(a.difference)}</h3></div>)}</div></>}
+      {page === 'claims' && <div className="claim-page">
+        <section className="page-toolbar no-print"><div><h1>Pengajuan Klaim</h1><p>Buat, simpan, edit, hapus, dan cetak formulir pengajuan klaim.</p></div><button className="secondary" onClick={newClaim}>Form Baru</button></section>
+        <form className="panel claim-form no-print" onSubmit={saveClaim}>
+          <div className="claim-paper">
+            <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KLAIM</h3>
+            <div className="claim-docno">No. Dok : ____________________</div>
+            <div className="claim-head-grid"><div className="claim-fields">
+              <label>Hari / Tanggal<input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
+              <label>Nama Pengaju<input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
+              <label>Jenis Klaim<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}><option>Reimbursement</option><option>Operasional</option><option>Perjalanan Dinas</option><option>Lainnya</option></select></label>
+              <label>Keperluan<input value={claimForm.purpose} onChange={e=>setClaimForm({...claimForm,purpose:e.target.value})}/></label>
+              <label>Bank<input value={claimForm.bank} onChange={e=>setClaimForm({...claimForm,bank:e.target.value})}/></label>
+              <label>Nama Pemilik Rekening<input value={claimForm.account_name} onChange={e=>setClaimForm({...claimForm,account_name:e.target.value})}/></label>
+              <label>No. Rekening<input value={claimForm.account_number} onChange={e=>setClaimForm({...claimForm,account_number:e.target.value})}/></label>
+            </div><div className="claim-sign"><div><b>Diterima</b><div className="sign-space"></div><input placeholder="Nama penerima" value={claimForm.received_by} onChange={e=>setClaimForm({...claimForm,received_by:e.target.value})}/></div><div><b>Disetujui</b><div className="sign-space"></div><input placeholder="Nama penyetuju" value={claimForm.approved_by} onChange={e=>setClaimForm({...claimForm,approved_by:e.target.value})}/></div></div></div>
+            <h4>Rincian Klaim :</h4><div className="table-wrap"><table className="claim-items"><thead><tr><th>NO</th><th>NAMA BARANG / RINCIAN KLAIM</th><th>QTY</th><th>SATUAN</th><th>HARGA SATUAN</th><th>JUMLAH</th></tr></thead><tbody>{claimForm.items.map((item,i)=><tr key={i}><td>{i+1}</td><td><input value={item.name} onChange={e=>setClaimForm({...claimForm,items:claimForm.items.map((v,j)=>j===i?{...v,name:e.target.value}:v)})}/></td><td><input type="number" min="0" step="any" value={item.qty} onChange={e=>setClaimForm({...claimForm,items:claimForm.items.map((v,j)=>j===i?{...v,qty:e.target.value}:v)})}/></td><td><input value={item.unit} onChange={e=>setClaimForm({...claimForm,items:claimForm.items.map((v,j)=>j===i?{...v,unit:e.target.value}:v)})}/></td><td><input type="number" min="0" value={item.price} onChange={e=>setClaimForm({...claimForm,items:claimForm.items.map((v,j)=>j===i?{...v,price:e.target.value}:v)})}/></td><td>{money(Number(item.qty||0)*Number(item.price||0))}</td></tr>)}</tbody><tfoot><tr><th colSpan="5">TOTAL KLAIM</th><th>{money(claimTotal)}</th></tr></tfoot></table></div>
+            <label className="claim-notes">Catatan / Keterangan<textarea value={claimForm.notes} onChange={e=>setClaimForm({...claimForm,notes:e.target.value})} rows="3"/></label>
+            <p className="claim-warning">- Transaksi yang tidak ada bukti bon / kuitansi tidak dapat diklaim perusahaan.<br/>- Bon dan kuitansi WAJIB dilampirkan.</p>
+          </div>
+          <div className="claim-actions"><button className="primary" type="submit">Simpan Pengajuan</button><button className="secondary" type="button" onClick={()=>printClaim()}>Cetak Formulir</button></div>
+        </form>
+        <div className="panel no-print"><h3>Riwayat Pengajuan Klaim</h3><div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama Pengaju</th><th>Keperluan</th><th>Total</th><th>Aksi</th></tr></thead><tbody>{claims.length ? claims.map(row=><tr key={row.id}><td>{row.claim_date}</td><td>{row.applicant}</td><td>{row.purpose}</td><td>{money(row.total)}</td><td><div className="row-actions"><button className="icon-btn" onClick={()=>editClaim(row)} title="Edit"><Pencil size={15}/></button><button className="icon-btn" onClick={()=>printClaim(row)} title="Cetak">Cetak</button><button className="icon-btn danger" onClick={()=>deleteClaim(row)} title="Hapus"><Trash2 size={15}/></button></div></td></tr>) : <tr><td colSpan="5" className="empty-row">Belum ada pengajuan klaim.</td></tr>}</tbody></table></div></div>
+      </div>}
+
+            {page === 'accounts' && <><section className="page-toolbar"><div><h1>Daftar Kas</h1><p>Kelola saldo awal Petty Cash Kantor dan FM.</p></div><button className="primary" onClick={() => openAccount()} disabled={!isAdmin}><Plus size={17}/>Tambah Kas</button></section><div className="account-grid">{balances.map(a => <div className="account-card" key={a.id}><div className="account-head"><span className="account-icon"><Wallet/></span>{isAdmin && <button className="icon-btn" onClick={() => openAccount(a)}><Pencil size={16}/></button>}</div><p>{a.name.toLowerCase().includes("petty cash") ? a.name : `Petty Cash ${a.name}`}</p><small>Saldo awal</small><h3>{money(a.opening_balance)}</h3><small>Saldo saat ini</small><h2>{money(a.balance)}</h2><small>Selisih saldo</small><h3>{money(a.difference)}</h3></div>)}</div></>}
       {page === 'categories' && <><section className="page-toolbar"><div><h1>Kategori Transaksi</h1><p>Kategori standar dan kategori tambahan.</p></div><button className="primary" onClick={() => setModal('category')} disabled={!isAdmin}><Plus size={17}/>Tambah Kategori</button></section><div className="category-grid">{[...new Set([...DEFAULT_CATEGORIES, ...categories.map(c => c.name)])].map((c,i) => <div className="category-card" key={c}><span style={{background:COLORS[i%COLORS.length]}}/><b>{c}</b><small>{DEFAULT_CATEGORIES.includes(c) ? 'Kategori standar' : 'Kategori tambahan'}</small></div>)}</div></>}
       {page === 'reports' && <><section className="page-toolbar"><div><h1>Laporan Bulanan</h1><p>Rekap transaksi dan pengeluaran berdasarkan kategori.</p></div><div className="toolbar-actions"><input type="month" value={month} onChange={e => setMonth(e.target.value)}/><button className="primary" onClick={exportExcel}><Download size={17}/>Export Excel</button></div></section><section className="stats-grid"><div className="stat-card"><div className="stat-icon income"><ArrowDownCircle/></div><div><small>Total pemasukan</small><h3>{money(monthlyIncome)}</h3></div></div><div className="stat-card"><div className="stat-icon expense"><ArrowUpCircle/></div><div><small>Total pengeluaran</small><h3>{money(monthlyExpense)}</h3></div></div><div className="stat-card"><div className="stat-icon balance"><Wallet/></div><div><small>Selisih</small><h3>{money(monthlyIncome-monthlyExpense)}</h3></div></div></section><div className="panel"><h3>Pengeluaran berdasarkan kategori — {month}</h3>{pieData.length ? <div className="report-chart"><ResponsiveContainer width="100%" height={330}><PieChart><Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={125} label={({name,percent}) => `${name} ${(percent*100).toFixed(0)}%`}>{pieData.map((d,i)=><Cell key={d.name} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip formatter={v=>money(v)}/></PieChart></ResponsiveContainer></div> : <div className="empty-chart">Belum ada data untuk periode ini.</div>}</div><div className="panel"><h3>Rincian transaksi bulan {month}</h3><TransactionTable rows={monthRows} canWrite={canWrite} onEdit={openTransaction} onDelete={deleteTransaction}/></div></>}
       {page === 'settings' && <><section className="page-toolbar"><div><h1>Pengaturan Perusahaan</h1><p>Ubah nama dan logo yang tampil pada aplikasi.</p></div></section><form className="panel settings-form" onSubmit={saveCompany}><label>Nama perusahaan<input value={company.company_name || ''} onChange={e => setCompany({...company,company_name:e.target.value})} disabled={!isAdmin}/></label><div className="logo-upload-section"><span className="field-label">Logo perusahaan</span><div className="logo-upload-row">{company.logo_url ? <img className="logo-preview" src={company.logo_url} alt="Preview logo perusahaan"/> : <div className="logo-placeholder"><Building2 size={25}/><span>Belum ada logo</span></div>}<div className="logo-upload-actions"><input ref={logoInputRef} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadCompanyLogo} disabled={!isAdmin}/><button type="button" className="secondary" onClick={() => logoInputRef.current?.click()} disabled={!isAdmin}>Upload Foto</button><small>PNG, JPG, WEBP · Maksimal 2 MB</small></div></div></div><button className="primary" disabled={!isAdmin}>Simpan pengaturan</button>{!isAdmin && <small>Hanya admin yang dapat mengubah pengaturan.</small>}</form></>}
