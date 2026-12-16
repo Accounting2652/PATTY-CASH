@@ -257,7 +257,6 @@ export default function App() {
     if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
     if (!canWrite) return setNotice('Akun ini belum memiliki izin untuk membuat transaksi kas keluar.');
     if (!claimForm.applicant.trim()) return setNotice('Nama pengaju wajib diisi.');
-    if (!claimForm.account_id || !accounts.some(a => a.id === claimForm.account_id)) return setNotice('Pilih sumber kas untuk pengajuan ini.');
     if (!claimForm.claim_type) return setNotice('Pilih kategori pengajuan.');
     const filledItems = claimForm.items.filter(item => item.name.trim() && Number(item.qty) > 0 && Number(item.price) > 0);
     if (!filledItems.length) return setNotice('Isi minimal satu rincian barang dengan qty dan harga satuan.');
@@ -276,7 +275,7 @@ export default function App() {
       : { data: [], error: null };
     if (oldRows.error) return setNotice('Pengajuan tersimpan, tetapi transaksi lama tidak dapat diperiksa: ' + oldRows.error.message);
     const transactionRows = filledItems.map((item, index) => ({
-      account_id: claimForm.account_id,
+      account_id: claimForm.account_id || accounts[0]?.id,
       transaction_date: claimForm.claim_date,
       type: 'expense',
       category: claimForm.claim_type,
@@ -357,7 +356,7 @@ export default function App() {
             <div className="claim-head-grid"><div className="claim-fields">
               <label>Hari / Tanggal<strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
               <label>Nama Pengaju<input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
-              <label>Jenis Klaim / Kategori<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}>{[...new Set([...DEFAULT_CATEGORIES,...categories.map(c=>c.name)])].map(category=><option key={category} value={category}>{category}</option>)}</select></label><label>Sumber Kas<select value={claimForm.account_id} onChange={e=>setClaimForm({...claimForm,account_id:e.target.value})} required><option value="">Pilih sumber kas</option>{accounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+              <label>Jenis Klaim / Kategori<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}>{[...new Set([...DEFAULT_CATEGORIES,...categories.map(c=>c.name)])].map(category=><option key={category} value={category}>{category}</option>)}</select></label>
               <label>Keperluan<input value={claimForm.purpose} onChange={e=>setClaimForm({...claimForm,purpose:e.target.value})}/></label>
               <label>Bank<input value={claimForm.bank} onChange={e=>setClaimForm({...claimForm,bank:e.target.value})}/></label>
               <label>Nama Pemilik Rekening<input value={claimForm.account_name} onChange={e=>setClaimForm({...claimForm,account_name:e.target.value})}/></label>
