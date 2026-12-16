@@ -116,3 +116,6 @@
 .claim-items td input {
   font-weight: 400 !important;
 }
+
+/* Kepala tabel dibuat polos tanpa warna latar. */
+th { background: transparent !important; }
