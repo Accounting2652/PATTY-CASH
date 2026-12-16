@@ -85,37 +85,34 @@
 
 /* Retry deployment after the previous GitHub Actions checkout was cancelled. */
 
-/* Tipografi formulir klaim mengikuti PDF referensi: Helvetica regular dan Helvetica-Bold. */
+
+
+/* Font formulir pengajuan klaim: Arial 12 pt, regular dan bold mengikuti contoh. */
 .claim-paper,
+.claim-paper * {
+  font-family: Arial, sans-serif !important;
+  font-size: 12pt !important;
+  font-synthesis: none;
+}
+.claim-paper { font-weight: 400 !important; }
+.claim-paper h2,
+.claim-paper > h3,
+.claim-items thead th,
+.claim-items tfoot th,
+.claim-sign b,
+.claim-notes {
+  font-weight: 700 !important;
+}
+.claim-fields label,
+.claim-docno,
+.claim-paper h4,
+.claim-items tbody td,
+.claim-warning {
+  font-weight: 400 !important;
+}
 .claim-paper input,
 .claim-paper select,
 .claim-paper textarea,
-.claim-paper button,
-.claim-paper table,
-.claim-paper th,
-.claim-paper td {
-  font-family: Helvetica, Arial, sans-serif !important;
-  font-synthesis: none;
+.claim-items td input {
+  font-weight: 400 !important;
 }
-.claim-paper { font-weight: 400; }
-.claim-paper h2,
-.claim-paper > h3,
-.claim-fields label,
-.claim-sign b,
-.claim-items thead th,
-.claim-items tfoot th,
-.claim-notes,
-.claim-paper h4 {
-  font-weight: 700;
-}
-.claim-fields input,
-.claim-fields select,
-.claim-items td,
-.claim-items td input,
-.claim-sign input,
-.claim-notes textarea,
-.claim-warning {
-  font-weight: 400;
-}
-.claim-items thead th,
-.claim-items tfoot th { font-weight: 700; }
