@@ -50,3 +50,35 @@
  .claim-sign{margin-top:10px}
 }
 @media(max-width:700px){.claim-head-grid{grid-template-columns:1fr}.claim-fields label{grid-template-columns:125px 1fr}.claim-paper{padding:10px}.claim-sign{max-width:400px}}
+
+/* Tipografi Pengajuan Klaim disesuaikan dengan PDF referensi */
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap');
+.claim-paper,
+.claim-paper input,
+.claim-paper select,
+.claim-paper textarea,
+.claim-paper button {
+  font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif !important;
+}
+.claim-paper { font-weight: 500; }
+.claim-paper h2,
+.claim-paper > h3,
+.claim-paper h4,
+.claim-fields label,
+.claim-sign b,
+.claim-items th,
+.claim-items tfoot th {
+  font-weight: 700 !important;
+}
+.claim-docno,
+.claim-fields input,
+.claim-fields select,
+.claim-sign,
+.claim-items td,
+.claim-items input,
+.claim-notes,
+.claim-warning {
+  font-weight: 500;
+}
+.claim-items th,
+.claim-items tfoot th { font-weight: 700 !important; }
