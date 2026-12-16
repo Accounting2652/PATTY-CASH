@@ -1,5 +1,8 @@
+create sequence if not exists public.claim_doc_number_seq start 1;
+
 create table if not exists public.claim_requests (
   id uuid primary key default gen_random_uuid(),
+  doc_no text not null default ('HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0')),
   claim_date date not null default current_date,
   applicant text not null,
   claim_type text not null default 'ATK',
@@ -17,6 +20,24 @@ create table if not exists public.claim_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.claim_requests add column if not exists doc_no text;
+with numbered as (
+  select id, nextval('public.claim_doc_number_seq') as seq
+  from public.claim_requests
+  where doc_no is null
+  order by created_at, id
+)
+update public.claim_requests as claims
+set doc_no = 'HRD-' || lpad(numbered.seq::text, 5, '0')
+from numbered
+where claims.id = numbered.id;
+
+alter table public.claim_requests
+  alter column doc_no set default ('HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0'));
+alter table public.claim_requests alter column doc_no set not null;
+create unique index if not exists claim_requests_doc_no_uidx on public.claim_requests(doc_no);
+
 alter table public.claim_requests enable row level security;
 drop policy if exists "claim_requests_select_authenticated" on public.claim_requests;
 create policy "claim_requests_select_authenticated" on public.claim_requests
