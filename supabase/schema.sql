@@ -37,6 +37,57 @@ create table if not exists public.transactions (
   updated_at timestamptz not null default now()
 );
 create index if not exists transactions_date_idx on public.transactions(transaction_date desc);
+-- Claim requests and automatic document numbering
+create sequence if not exists public.claim_hrd_doc_seq start with 1;
+
+create table if not exists public.claim_requests (
+  id uuid primary key default gen_random_uuid(),
+  doc_no text unique,
+  claim_date date not null default current_date,
+  applicant text not null,
+  account_id uuid references public.cash_accounts(id) on delete restrict,
+  claim_type text not null,
+  purpose text,
+  bank text,
+  account_name text,
+  account_number text,
+  received_by text,
+  approved_by text,
+  notes text,
+  items jsonb not null default '[]'::jsonb,
+  total numeric(16,2) not null default 0,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.claim_requests add column if not exists doc_no text;
+create unique index if not exists claim_requests_doc_no_uidx on public.claim_requests(doc_no) where doc_no is not null;
+
+create or replace function public.assign_claim_hrd_doc_no()
+returns trigger language plpgsql security definer set search_path = public
+as $
+begin
+  if new.doc_no is null or btrim(new.doc_no) = '' then
+    new.doc_no := 'Claim HRD-' || lpad(nextval('public.claim_hrd_doc_seq')::text, 5, '0');
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists trg_assign_claim_hrd_doc_no on public.claim_requests;
+create trigger trg_assign_claim_hrd_doc_no before insert on public.claim_requests for each row execute function public.assign_claim_hrd_doc_no();
+
+alter table public.claim_requests enable row level security;
+drop policy if exists "authenticated read claims" on public.claim_requests;
+create policy "authenticated read claims" on public.claim_requests for select to authenticated using (true);
+drop policy if exists "finance insert own claims" on public.claim_requests;
+create policy "finance insert own claims" on public.claim_requests for insert to authenticated with check (public.can_write_cash() and (created_by is null or created_by = auth.uid()));
+drop policy if exists "finance update claims" on public.claim_requests;
+create policy "finance update claims" on public.claim_requests for update to authenticated using (public.can_write_cash()) with check (public.can_write_cash());
+drop policy if exists "finance delete claims" on public.claim_requests;
+create policy "finance delete claims" on public.claim_requests for delete to authenticated using (public.can_write_cash());
+
 create index if not exists transactions_account_idx on public.transactions(account_id);
 
 create table if not exists public.company_settings (
