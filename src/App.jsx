@@ -24,7 +24,7 @@ export default function App() {
   const [transactions, setTransactions] = useState([]);
   const [claims, setClaims] = useState([]);
   const [claimEditing, setClaimEditing] = useState(null);
-  const [claimForm, setClaimForm] = useState({ claim_date: today(), applicant: '', claim_type: 'Reimbursement', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
+  const [claimForm, setClaimForm] = useState({ claim_date: today(), applicant: '', account_id: '', claim_type: 'ATK', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
   const [categories, setCategories] = useState([]);
   const [company, setCompany] = useState({ company_name: 'Nama Perusahaan', logo_url: '' });
   const [month, setMonth] = useState(monthNow());
@@ -246,28 +246,72 @@ export default function App() {
   const claimTotal = claimForm.items.reduce((sum, item) => sum + (Number(item.qty || 0) * Number(item.price || 0)), 0);
   function newClaim() {
     setClaimEditing(null);
-    setClaimForm({ claim_date: today(), applicant: '', claim_type: 'Reimbursement', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
+    setClaimForm({ claim_date: today(), applicant: '', account_id: accounts[0]?.id || '', claim_type: DEFAULT_CATEGORIES[0], purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
   }
   async function saveClaim(e) {
     e.preventDefault();
     if (!supabase || !session?.user?.id) return setNotice('Sesi login tidak ditemukan. Silakan login ulang.');
+    if (!canWrite) return setNotice('Akun ini belum memiliki izin untuk membuat transaksi kas keluar.');
     if (!claimForm.applicant.trim()) return setNotice('Nama pengaju wajib diisi.');
-    const payload = { ...claimForm, total: claimForm.items.reduce((sum,item)=>sum + Number(item.qty||0)*Number(item.price||0),0), created_by: session.user.id };
-    const result = claimEditing
-      ? await supabase.from('claim_requests').update(payload).eq('id', claimEditing.id)
-      : await supabase.from('claim_requests').insert(payload);
-    if (result.error) return setNotice('Pengajuan klaim gagal disimpan: ' + result.error.message);
-    setNotice(claimEditing ? 'Pengajuan klaim berhasil diperbarui.' : 'Pengajuan klaim berhasil disimpan.');
+    if (!claimForm.account_id || !accounts.some(a => a.id === claimForm.account_id)) return setNotice('Pilih sumber kas untuk pengajuan ini.');
+    if (!claimForm.claim_type) return setNotice('Pilih kategori pengajuan.');
+    const filledItems = claimForm.items.filter(item => item.name.trim() && Number(item.qty) > 0 && Number(item.price) > 0);
+    if (!filledItems.length) return setNotice('Isi minimal satu rincian barang dengan qty dan harga satuan.');
+    if (claimForm.items.some(item => item.name.trim() && (!(Number(item.qty) > 0) || !(Number(item.price) > 0)))) return setNotice('Qty dan harga satuan setiap rincian harus lebih besar dari nol.');
+    const total = filledItems.reduce((sum,item) => sum + Number(item.qty) * Number(item.price), 0);
+    const payload = { ...claimForm, total, created_by: session.user.id };
+    delete payload.items;
+    const wasEditing = Boolean(claimEditing);
+    let claimId = claimEditing?.id;
+    const savedClaim = wasEditing
+      ? await supabase.from('claim_requests').update(payload).eq('id', claimId).select('id').single()
+      : await supabase.from('claim_requests').insert(payload).select('id').single();
+    if (savedClaim.error) return setNotice('Pengajuan gagal disimpan: ' + savedClaim.error.message);
+    claimId = savedClaim.data.id;
+    const oldRows = wasEditing
+      ? await supabase.from('transactions').select('id').like('reference_no', `CLAIM-${claimId}-%`)
+      : { data: [], error: null };
+    if (oldRows.error) return setNotice('Pengajuan tersimpan, tetapi transaksi lama tidak dapat diperiksa: ' + oldRows.error.message);
+    const transactionRows = filledItems.map((item, index) => ({
+      account_id: claimForm.account_id,
+      transaction_date: claimForm.claim_date,
+      type: 'expense',
+      category: claimForm.claim_type,
+      description: `${item.name} — Qty: ${item.qty} ${item.unit || ''} — Harga satuan: ${money(item.price)}`.trim(),
+      amount: Number(item.qty) * Number(item.price),
+      reference_no: `CLAIM-${claimId}-${Date.now()}-${index + 1}`,
+      created_by: session.user.id
+    }));
+    const inserted = await supabase.from('transactions').insert(transactionRows);
+    if (inserted.error) {
+      if (!wasEditing) await supabase.from('claim_requests').delete().eq('id', claimId);
+      return setNotice('Pengajuan klaim tersimpan, tetapi transaksi kas keluar gagal dibuat: ' + inserted.error.message);
+    }
+    const oldIds = (oldRows.data || []).map(row => row.id);
+    if (oldIds.length) {
+      const removed = await supabase.from('transactions').delete().in('id', oldIds);
+      if (removed.error) return setNotice('Transaksi baru sudah dibuat, tetapi transaksi lama gagal dibersihkan: ' + removed.error.message);
+    }
+    setNotice(wasEditing ? 'Pengajuan diperbarui dan transaksi kas keluar disinkronkan.' : 'Pengajuan tersimpan dan otomatis masuk ke transaksi kas keluar.');
     newClaim();
-    const { data } = await supabase.from('claim_requests').select('*').eq('created_by', session?.user?.id).order('created_at', { ascending: false });
+    const { data } = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
     if (data) setClaims(data);
+    await loadData();
   }
   async function deleteClaim(row) {
-    if (!confirm('Hapus pengajuan klaim ini?')) return;
+    if (!confirm('Hapus pengajuan klaim ini beserta transaksi kas keluarnya?')) return;
+    const linked = await supabase.from('transactions').select('id').like('reference_no', `CLAIM-${row.id}-%`);
+    if (linked.error) return setNotice('Gagal memeriksa transaksi terkait: ' + linked.error.message);
+    const ids = (linked.data || []).map(item => item.id);
+    if (ids.length) {
+      const removed = await supabase.from('transactions').delete().in('id', ids);
+      if (removed.error) return setNotice('Transaksi kas keluar gagal dihapus: ' + removed.error.message);
+    }
     const { error } = await supabase.from('claim_requests').delete().eq('id', row.id);
-    if (error) return setNotice('Gagal menghapus klaim: ' + error.message);
+    if (error) return setNotice('Transaksi kas keluar sudah dihapus, tetapi pengajuan gagal dihapus: ' + error.message);
     setClaims(claims.filter(item => item.id !== row.id));
-    setNotice('Pengajuan klaim dihapus.');
+    setNotice('Pengajuan dan transaksi kas keluar terkait berhasil dihapus.');
+    await loadData();
   }
   function editClaim(row) {
     setClaimEditing(row);
@@ -310,7 +354,7 @@ export default function App() {
             <div className="claim-head-grid"><div className="claim-fields">
               <label>Hari / Tanggal<strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
               <label>Nama Pengaju<input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
-              <label>Jenis Klaim<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}><option>Reimbursement</option><option>Operasional</option><option>Perjalanan Dinas</option><option>Lainnya</option></select></label>
+              <label>Jenis Klaim / Kategori<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}>{[...new Set([...DEFAULT_CATEGORIES,...categories.map(c=>c.name)])].map(category=><option key={category} value={category}>{category}</option>)}</select></label><label>Sumber Kas<select value={claimForm.account_id} onChange={e=>setClaimForm({...claimForm,account_id:e.target.value})} required><option value="">Pilih sumber kas</option>{accounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
               <label>Keperluan<input value={claimForm.purpose} onChange={e=>setClaimForm({...claimForm,purpose:e.target.value})}/></label>
               <label>Bank<input value={claimForm.bank} onChange={e=>setClaimForm({...claimForm,bank:e.target.value})}/></label>
               <label>Nama Pemilik Rekening<input value={claimForm.account_name} onChange={e=>setClaimForm({...claimForm,account_name:e.target.value})}/></label>
