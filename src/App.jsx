@@ -12,6 +12,7 @@ const COLORS = ['#38bdf8', '#0ea5e9', '#0284c7', '#7dd3fc', '#0369a1', '#bae6fd'
 const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const monthNow = () => today().slice(0, 7);
+const formatClaimDate = value => value ? new Date(`${value}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : '';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -307,7 +308,7 @@ export default function App() {
             <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KAS KECIL (PETTY CASH)</h3>
             <div className="claim-docno">No. Dok : ____________________</div>
             <div className="claim-head-grid"><div className="claim-fields">
-              <label>Hari / Tanggal<input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
+              <label>Hari / Tanggal<strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
               <label>Nama Pengaju<input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
               <label>Jenis Klaim<select value={claimForm.claim_type} onChange={e=>setClaimForm({...claimForm,claim_type:e.target.value})}><option>Reimbursement</option><option>Operasional</option><option>Perjalanan Dinas</option><option>Lainnya</option></select></label>
               <label>Keperluan<input value={claimForm.purpose} onChange={e=>setClaimForm({...claimForm,purpose:e.target.value})}/></label>
