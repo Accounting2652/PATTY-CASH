@@ -2,7 +2,7 @@ create sequence if not exists public.claim_doc_number_seq start 1;
 
 create table if not exists public.claim_requests (
   id uuid primary key default gen_random_uuid(),
-  doc_no text not null default ('HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0')),
+  doc_no text not null default ('Claim HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0')),
   claim_date date not null default current_date,
   applicant text not null,
   claim_type text not null default 'ATK',
@@ -29,12 +29,13 @@ with numbered as (
   order by created_at, id
 )
 update public.claim_requests as claims
-set doc_no = 'HRD-' || lpad(numbered.seq::text, 5, '0')
+set doc_no = 'Claim HRD-' || lpad(numbered.seq::text, 5, '0')
 from numbered
 where claims.id = numbered.id;
 
+update public.claim_requests set doc_no = 'Claim ' || doc_no where doc_no like 'HRD-%';
 alter table public.claim_requests
-  alter column doc_no set default ('HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0'));
+  alter column doc_no set default ('Claim HRD-' || lpad(nextval('public.claim_doc_number_seq')::text, 5, '0'));
 alter table public.claim_requests alter column doc_no set not null;
 create unique index if not exists claim_requests_doc_no_uidx on public.claim_requests(doc_no);
 
