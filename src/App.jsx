@@ -24,7 +24,7 @@ export default function App() {
   const [transactions, setTransactions] = useState([]);
   const [claims, setClaims] = useState([]);
   const [claimEditing, setClaimEditing] = useState(null);
-  const [claimForm, setClaimForm] = useState({ claim_date: today(), applicant: '', account_id: '', claim_type: 'ATK', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: [{name:'', qty:'', unit:'', price:''}] });
+  const [claimForm, setClaimForm] = useState({ doc_no: '', claim_date: today(), applicant: '', account_id: '', claim_type: 'ATK', purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: [{name:'', qty:'', unit:'', price:''}] });
   const [categories, setCategories] = useState([]);
   const [company, setCompany] = useState({ company_name: 'Nama Perusahaan', logo_url: '' });
   const [month, setMonth] = useState(monthNow());
@@ -169,7 +169,7 @@ export default function App() {
     try {
       const result = wasEditing
         ? await supabase.from('cash_accounts').update(payload).eq('id', editing.id).select('id').single()
-        : await supabase.from('cash_accounts').insert(payload).select('id').single();
+        : await supabase.from('cash_accounts').insert(payload).select('id, doc_no').single();
       if (result.error) {
         setNotice(`Saldo awal gagal disimpan: ${result.error.message}`);
         return;
@@ -281,7 +281,7 @@ export default function App() {
   const claimTotal = claimForm.items.reduce((sum, item) => sum + (Number(item.qty || 0) * Number(item.price || 0)), 0);
   function newClaim() {
     setClaimEditing(null);
-    setClaimForm({ claim_date: today(), applicant: '', account_id: accounts[0]?.id || '', claim_type: DEFAULT_CATEGORIES[0], purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
+    setClaimForm({ doc_no: '', claim_date: today(), applicant: '', account_id: accounts[0]?.id || '', claim_type: DEFAULT_CATEGORIES[0], purpose: '', bank: '', account_name: '', account_number: '', received_by: '', approved_by: '', notes: '', items: Array.from({length:14}, () => ({name:'', qty:'', unit:'', price:''})) });
   }
   async function saveClaim(e) {
     e.preventDefault();
@@ -344,7 +344,9 @@ export default function App() {
       if (removed.error) return setNotice('Transaksi baru sudah dibuat, tetapi transaksi lama gagal dibersihkan: ' + removed.error.message);
     }
     setNotice(wasEditing ? 'Pengajuan diperbarui dan transaksi kas keluar disinkronkan.' : 'Pengajuan tersimpan dan otomatis masuk ke transaksi kas keluar.');
-    newClaim();
+    const savedDocument = { ...claimForm, id: claimId, doc_no: savedClaim.data.doc_no, items: savedItems };
+    setClaimEditing(savedDocument);
+    setClaimForm(savedDocument);
     const { data } = await supabase.from('claim_requests').select('*').order('created_at', { ascending: false });
     if (data) setClaims(data);
     await loadData();
@@ -404,7 +406,7 @@ export default function App() {
         <form className="panel claim-form" onSubmit={saveClaim}>
           <div className="claim-paper">
             <h2>PT. ABDI PUTRA PRATAMA</h2><h3>FORM PENGAJUAN KAS KECIL (PETTY CASH)</h3>
-            <div className="claim-docno">No. Dok : ____________________</div>
+            <div className="claim-docno">No. Dok : {claimForm.doc_no || "Otomatis saat disimpan"}</div>
             <div className="claim-head-grid"><div className="claim-fields">
               <label><span className="claim-field-name">Hari / Tanggal</span><strong className="claim-colon">:</strong><span className="claim-date-wrap"><strong className="claim-date-formatted">{formatClaimDate(claimForm.claim_date)}</strong><span className="claim-date-underline"></span></span><input type="date" value={claimForm.claim_date} onChange={e=>setClaimForm({...claimForm,claim_date:e.target.value})}/></label>
               <label><span className="claim-field-name">Nama Penerima</span><strong className="claim-colon">:</strong><input value={claimForm.applicant} onChange={e=>setClaimForm({...claimForm,applicant:e.target.value})} required/></label>
