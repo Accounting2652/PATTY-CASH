@@ -440,13 +440,6 @@ export default function App() {
 function TransactionTable({ rows, canWrite, onEdit, onDelete }) {
   return <div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Kas</th><th>Kategori</th><th>Keterangan</th><th>No. Referensi</th><th>Jenis</th><th>Nominal</th>{canWrite && <th>Aksi</th>}</tr></thead><tbody>{rows.length ? rows.map(t=><tr key={t.id}><td>{new Date(t.transaction_date+'T00:00:00').toLocaleDateString('id-ID')}</td><td>{t.cash_accounts?.name || '—'}</td><td><span className="category-pill">{t.category}</span></td><td>{t.description}</td><td>{t.reference_no || '—'}</td><td><span className={t.type==='income'?'type-income':'type-expense'}>{t.type==='income'?'Masuk':'Keluar'}</span></td><td className={t.type==='income'?'green':'red'}>{money(t.amount)}</td>{canWrite && <td><div className="row-actions"><button className="icon-btn" onClick={()=>onEdit(t)} title="Edit"><Pencil size={15}/></button><button className="icon-btn danger" onClick={()=>onDelete(t)} title="Hapus"><Trash2 size={15}/></button></div></td>}</tr>) : <tr><td colSpan="7" className="empty-row">Belum ada transaksi.</td></tr>}</tbody></table></div>;
 }
-));
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    return Array.from({ length: quantity }, (_, index) =>
-      prefix + '-' + String(lastNumber + index + 1).padStart(5, '0')
-    );
-  }
 
   function exportExcel() {
     const rows = filtered.map(t => ({ Tanggal: t.transaction_date, Kas: t.cash_accounts?.name || '', Jenis: t.type === 'income' ? 'Masuk' : 'Keluar', Kategori: t.category, Keterangan: t.description, 'No. Referensi': t.reference_no || '', Nominal: Number(t.amount) }));
