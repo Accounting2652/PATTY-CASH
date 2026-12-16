@@ -375,9 +375,15 @@ export default function App() {
     setClaimForm({ ...row, account_id: row.account_id || accounts[0]?.id || '', claim_type: row.claim_type || DEFAULT_CATEGORIES[0], items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) });
     window.scrollTo({top:0, behavior:'smooth'});
   }
-  function printClaim(row = null) {
-    if (row) { setClaimForm({ ...row, items: Array.from({length:14}, (_,i)=>row.items?.[i] || {name:'',qty:'',unit:'',price:''}) }); }
-    setTimeout(() => window.print(), 100);
+  async function printClaim(row = null) {
+    let documentData = row || claimForm;
+    if (row?.id) {
+      const { data, error } = await supabase.from('claim_requests').select('*').eq('id', row.id).single();
+      if (error) return setNotice('Data pengajuan gagal dimuat untuk dicetak: ' + error.message);
+      documentData = data;
+    }
+    setClaimForm({ ...documentData, doc_no: documentData.doc_no || '', items: Array.from({length:14}, (_,i)=>documentData.items?.[i] || {name:'',qty:'',unit:'',price:''}) });
+    setTimeout(() => window.print(), 300);
   }
 
 
