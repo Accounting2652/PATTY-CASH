@@ -256,7 +256,13 @@ export default function App() {
       .like('reference_no', prefix + '-%');
     if (error) throw new Error('Nomor referensi gagal dibuat: ' + error.message);
     const lastNumber = (data || []).reduce((max, row) => {
-      const match = String(row.reference_no || '').match(new RegExp('^' + prefix + '-(\\\\d{5})
+      const match = String(row.reference_no || '').match(new RegExp('^' + prefix + '-(\\d{5})$'));
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    return Array.from({ length: quantity }, (_, index) =>
+      prefix + '-' + String(lastNumber + index + 1).padStart(5, '0')
+    );
+  }
 
   function exportExcel() {
     const rows = filtered.map(t => ({ Tanggal: t.transaction_date, Kas: t.cash_accounts?.name || '', Jenis: t.type === 'income' ? 'Masuk' : 'Keluar', Kategori: t.category, Keterangan: t.description, 'No. Referensi': t.reference_no || '', Nominal: Number(t.amount) }));
