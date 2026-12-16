@@ -260,7 +260,6 @@ export default function App() {
     if (claimForm.items.some(item => item.name.trim() && (!(Number(item.qty) > 0) || !(Number(item.price) > 0)))) return setNotice('Qty dan harga satuan setiap rincian harus lebih besar dari nol.');
     const total = filledItems.reduce((sum,item) => sum + Number(item.qty) * Number(item.price), 0);
     const payload = { ...claimForm, total, created_by: session.user.id };
-    delete payload.items;
     const wasEditing = Boolean(claimEditing);
     let claimId = claimEditing?.id;
     const savedClaim = wasEditing
