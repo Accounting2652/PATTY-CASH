@@ -82,3 +82,5 @@
 }
 .claim-items th,
 .claim-items tfoot th { font-weight: 700 !important; }
+
+/* Retry deployment after the previous GitHub Actions checkout was cancelled. */
