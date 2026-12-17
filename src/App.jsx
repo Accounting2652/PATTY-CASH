@@ -293,9 +293,12 @@ export default function App() {
     if (!filledItems.length) return setNotice('Isi minimal satu rincian barang dengan qty dan harga satuan.');
     if (claimForm.items.some(item => item.name.trim() && (!(Number(item.qty) > 0) || !(Number(item.price) > 0)))) return setNotice('Qty dan harga satuan setiap rincian harus lebih besar dari nol.');
     const total = filledItems.reduce((sum,item) => sum + Number(item.qty) * Number(item.price), 0);
-    const payload = { ...claimForm, total, created_by: session.user.id };
-    if (!payload.doc_no) delete payload.doc_no;
     const wasEditing = Boolean(claimEditing);
+    const payload = { ...claimForm, total, created_by: session.user.id };
+    // Nomor dokumen hanya dipertahankan saat mengedit. Pengajuan baru harus
+    // selalu meminta nomor terbaru dari trigger database, bukan memakai state lama.
+    if (!wasEditing) delete payload.doc_no;
+    else if (!payload.doc_no) delete payload.doc_no;
     let claimId = claimEditing?.id;
     const savedClaim = wasEditing
       ? await supabase.from('claim_requests').update(payload).eq('id', claimId).select('id, doc_no').single()
